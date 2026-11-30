@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The hosted connector (segnals-test SPEC 443, [docs/HOSTED.md](HOSTED.md)): `SEGNALS_MCP_TRANSPORT=http` serves Streamable HTTP at the path of `SEGNALS_MCP_PUBLIC_URL`, stateless, with a bearer token per request. Each request's token is checked with the platform (`POST /oauth/introspect`, 60 s cache keyed by the token's hash, never past `exp`), and the tools call the API with the upstream key the platform returns for that request only. Serves the RFC 9728 protected-resource document, answers 401 with `WWW-Authenticate` for a missing or ended token and 503 when the platform cannot be asked, refuses a foreign `Host` or `Origin` (403) and a body over 1 MiB (413), and starts only once the platform lists its URL. Refuses to start with `SEGNALS_API_KEY` or `SEGNALS_ACCOUNTS_FILE`. Unset or `stdio`, the server is the local one, unchanged
+- In the hosted connector, error texts say to connect Segnals again in Claude (Settings → Connectors) instead of naming `SEGNALS_API_KEY` or a key page, and `segnals_get_capabilities` reports `transport: "http"`
+
 ### Changed
 - `segnals_fleet_report` names what the report now carries (segnals-test #2379): `open_positions` and `unrealised_pnl` per bot, per fleet and in the totals, every symbol a bot trades, and that `trades` and `net_pnl` count closed trades only, so a bot can read trades 0 while it holds a position. The tool still passes the server's JSON through unchanged
 

@@ -3,7 +3,12 @@
  *
  * Maps HTTP status codes from the Segnals API to clear, actionable messages
  * that help the agent (and user) understand what went wrong and how to fix it.
+ *
+ * In the hosted connector (SEGNALS_MCP_TRANSPORT=http) there is no key to replace: the fix is to connect again in
+ * Claude and allow the permission, so the texts say that instead.
  */
+
+import { isConnectorMode, RECONNECT_HINT } from "./mode.js";
 
 /**
  * Base class for all Segnals API errors.
@@ -31,12 +36,20 @@ export class SegnalsApiError extends Error {
 export class ApiKeyError extends SegnalsApiError {
   constructor(detail?: string) {
     super(
-      `Your Segnals API key is invalid or expired. ${detail ?? "Generate a new one in Settings → API Keys at https://segnals.com."}`,
+      isConnectorMode()
+        ? `This Segnals connection has ended or expired. ${RECONNECT_HINT}`
+        : `Your Segnals API key is invalid or expired. ${detail ?? "Generate a new one in Settings → API Keys at https://segnals.com."}`,
       401,
       "invalid_api_key",
     );
     this.name = "ApiKeyError";
   }
+}
+
+/** "`a`" or "`a` or `b`". */
+function needs(requiredScope: string | string[]): string {
+  const scopes = Array.isArray(requiredScope) ? requiredScope : [requiredScope];
+  return scopes.map((scope) => `\`${String(scope)}\``).join(" or ");
 }
 
 /**
@@ -45,9 +58,11 @@ export class ApiKeyError extends SegnalsApiError {
 export class ScopeError extends SegnalsApiError {
   constructor(public readonly requiredScope: string | string[]) {
     super(
-      Array.isArray(requiredScope) && requiredScope.length > 1
-        ? `This key lacks a required scope: it needs ${requiredScope.map((scope) => `\`${scope}\``).join(" or ")}. Add one to your key or create a new key with it at Settings → API Keys.`
-        : `This key lacks the required scope (\`${String(requiredScope)}\`). Add it to your key or create a new key with this scope at Settings → API Keys.`,
+      isConnectorMode()
+        ? `This connection lacks a required scope: it needs ${needs(requiredScope)}. ${RECONNECT_HINT}`
+        : Array.isArray(requiredScope) && requiredScope.length > 1
+          ? `This key lacks a required scope: it needs ${needs(requiredScope)}. Add one to your key or create a new key with it at Settings → API Keys.`
+          : `This key lacks the required scope (\`${String(requiredScope)}\`). Add it to your key or create a new key with this scope at Settings → API Keys.`,
       403,
       "insufficient_scope",
     );
@@ -64,7 +79,9 @@ export class ForbiddenError extends SegnalsApiError {
     super(
       detail
         ? `Segnals refused this request (403): ${detail}`
-        : "Segnals refused this request (403) and gave no reason. A scope the key lacks is the usual cause: check the key's scopes at Settings → API Keys.",
+        : isConnectorMode()
+          ? `Segnals refused this request (403) and gave no reason. A permission the connection lacks is the usual cause. ${RECONNECT_HINT}`
+          : "Segnals refused this request (403) and gave no reason. A scope the key lacks is the usual cause: check the key's scopes at Settings → API Keys.",
       403,
       "forbidden",
     );
