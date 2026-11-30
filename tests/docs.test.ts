@@ -76,13 +76,21 @@ describe("Docs", () => {
     expect(read("src/index.ts")).toContain("ghcr.io/eidostein/segnals-mcp");
     expect(read("src/index.ts")).toContain("node dist/index.js");
 
-    // The container needs stdin open and the key passed in, or the client sees nothing.
+    // The container needs stdin open and the key passed in, or the client sees nothing. The hosted connector
+    // (SEGNALS_MCP_TRANSPORT=http, docs/HOSTED.md) is the one exception: it reads neither, and refuses a key.
     const lines = USER_FACING.flatMap((path) =>
       read(path)
         .split("\n")
         .map((line) => ({ path, line })),
     );
-    const commands = lines.filter(({ line }) => /docker run -/.test(line));
+    const hosted = lines.filter(
+      ({ line }) => /docker run -/.test(line) && line.includes("SEGNALS_MCP_TRANSPORT=http"),
+    );
+    expect(hosted.length).toBeGreaterThan(0);
+    expect(hosted.filter(({ line }) => /SEGNALS_API_KEY|\s-i\s/.test(line))).toEqual([]);
+    const commands = lines.filter(
+      ({ line }) => /docker run -/.test(line) && !hosted.some((h) => h.line === line),
+    );
     const configs = lines.filter(({ line }) => /"args": \["run",/.test(line));
     expect(commands.length).toBeGreaterThan(0);
     expect(configs.length).toBeGreaterThan(0);

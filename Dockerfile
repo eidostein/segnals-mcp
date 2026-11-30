@@ -26,4 +26,7 @@ COPY AGENTS.md README.md LICENSE llms.txt ./
 
 # API key must be provided at runtime:
 #   docker run --rm -i -e SEGNALS_API_KEY ghcr.io/eidostein/segnals-mcp:latest
+# The hosted connector (docs/HOSTED.md) takes no key and listens on PORT (8080):
+#   docker run -d -p 127.0.0.1:8080:8080 -e SEGNALS_MCP_TRANSPORT=http -e SEGNALS_MCP_PUBLIC_URL -e SEGNALS_RESOURCE_SECRET ghcr.io/eidostein/segnals-mcp:latest
+EXPOSE 8080
 ENTRYPOINT ["node", "dist/index.js"]

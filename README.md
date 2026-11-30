@@ -387,6 +387,8 @@ The Segnals MCP Server acts as an intermediate translator between your local age
 └─────────────────────────────────┘
 ```
 
+The hosted connector ([docs/HOSTED.md](docs/HOSTED.md)) is the same server run by Segnals with `SEGNALS_MCP_TRANSPORT=http`: Claude reaches it over Streamable HTTP with an OAuth access token, the server asks the platform whether the token is live and calls the API with the key the platform hands back for that request. It holds no key of its own.
+
 ---
 
 ## Compatibility Matrix
@@ -428,7 +430,7 @@ Read [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt) first. These files contain 
 
 ## Roadmap
 
-*   [ ] **Phase 4b: Remote OAuth Integration**: Connect your account via OAuth 2.1 protocol for zero-install clients. *(Planned)*
+*   [x] **Phase 4b: Remote OAuth Integration**: the hosted connector, `SEGNALS_MCP_TRANSPORT=http` ([docs/HOSTED.md](docs/HOSTED.md)). In Claude: Settings → Connectors → Add custom connector → `https://mcp.segnals.com/mcp` → sign in to Segnals → Allow. Nothing to install. *(Built; not yet deployed)*
 *   [ ] **Advanced Backtesting**: Run backtest jobs directly from the command line. *(Planned)*
 *   [ ] **Dynamic Telemetry WebSocket Stream**: Fetch sub-millisecond price changes. *(Planned)*
 

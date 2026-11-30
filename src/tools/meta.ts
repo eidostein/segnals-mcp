@@ -10,6 +10,7 @@ import type { SegnalsClient } from "../client.js";
 import type { UserProfile } from "../types.js";
 import { ok, err, isUseFleetPlans } from "./helpers.js";
 import { ENGINES } from "./fleet.js";
+import { isConnectorMode, RECONNECT_HINT } from "../mode.js";
 
 /** All available tools with their required scopes */
 const TOOL_CATALOG = [
@@ -116,12 +117,13 @@ export function registerMetaTools(server: McpServer, client: SegnalsClient): voi
         // Add first-run guidance on auth failure. A master key is refused this route (`use_fleet_plans`)
         // although it works, so it gets the fleet tools from err() and no advice to make a new key.
         if (result.isError && !isUseFleetPlans(error)) {
-          result.content[0].text +=
-            "\n\nTo fix this:\n" +
-            "1. Go to https://segnals.com → Settings → API Keys\n" +
-            "2. Generate a new key with the scopes you need\n" +
-            "3. Set SEGNALS_API_KEY in your environment\n" +
-            "4. Restart the MCP server";
+          result.content[0].text += isConnectorMode()
+            ? `\n\nTo fix this: ${RECONNECT_HINT}`
+            : "\n\nTo fix this:\n" +
+              "1. Go to https://segnals.com → Settings → API Keys\n" +
+              "2. Generate a new key with the scopes you need\n" +
+              "3. Set SEGNALS_API_KEY in your environment\n" +
+              "4. Restart the MCP server";
         }
         return result;
       }
@@ -137,7 +139,7 @@ export function registerMetaTools(server: McpServer, client: SegnalsClient): voi
       return ok({
         server: "segnals-mcp",
         version: "0.2.0",
-        transport: "stdio",
+        transport: isConnectorMode() ? "http" : "stdio",
         tools: TOOL_CATALOG,
         resources: RESOURCE_CATALOG,
         note: "Tools marked with scope '(any valid key)' work with any valid API key. segnals_list_accounts needs no scope for the labels and key modes, which it reads locally. Other tools require the listed scope to be granted to your key. manage:fleet is held only by a master key, which the account holder creates in Settings → Bot manager; segnals_get_fleet, segnals_fleet_report and the plan tools (segnals_plan_fleet, segnals_get_fleet_plan, segnals_apply_fleet_plan, segnals_stop_all_fleet) answer a master key only. A master key gets use_fleet_plans from any other tool whose route it may not use: it changes its fleet through plans only. With several accounts, each tool call names one with the account argument, and the scopes are that account's key's.",
