@@ -16,8 +16,10 @@ import { Accounts } from "../src/accounts.js";
 import { SegnalsClient } from "../src/client.js";
 import { SERVER_INSTRUCTIONS } from "../src/instructions.js";
 import { registerSettingsResource } from "../src/resources/settings.js";
+import { mapFleetResponse } from "../src/tools/fleet.js";
 import { registerAllTools } from "../src/tools/index.js";
 import { TOOL_CATALOG } from "../src/tools/meta.js";
+import type { FleetConnection, FleetEquitySource, FleetResponse } from "../src/types.js";
 
 const BASE = "https://api.test.segnals.com";
 // Fake keys, made at run time so no key-shaped literal sits in the repository.
@@ -304,6 +306,116 @@ describe("Fleet reads", () => {
       expect(dataOf(result)).toEqual(FLEET);
     });
 
+    it("preserves and returns all 7 connection fields for Bybit (venue_wallet, bot_telemetry) and MT5 (mt5_telemetry)", async () => {
+      const bybitWallet: FleetConnection = {
+        id: "c_bybit_wallet",
+        name: "Bybit Demo Wallet",
+        exchange: "bybit",
+        network: "demo",
+        demo: true,
+        real_money_reason: null,
+        currency: "USDT",
+        equity: 2500.75,
+        equity_source: "venue_wallet",
+        active_bots_on_connection: 1,
+        fleet_bots_on_connection: 0,
+      };
+      const bybitTelemetry: FleetConnection = {
+        id: "c_bybit_telemetry",
+        name: "Bybit Testnet Active",
+        exchange: "bybit",
+        network: "testnet",
+        demo: true,
+        real_money_reason: null,
+        currency: "USDT",
+        equity: 1200.5,
+        equity_source: "bot_telemetry",
+        active_bots_on_connection: 2,
+        fleet_bots_on_connection: 1,
+      };
+      const mt5Telemetry: FleetConnection = {
+        id: "c_mt5_telemetry",
+        name: "TegasFX Demo",
+        exchange: "mt5",
+        network: null,
+        demo: true,
+        real_money_reason: null,
+        currency: "USD",
+        equity: 10000,
+        equity_source: "mt5_telemetry",
+        active_bots_on_connection: 3,
+        fleet_bots_on_connection: 2,
+      };
+      const fleetWithDetails: FleetResponse = {
+        ...FLEET,
+        fleets: [
+          {
+            ...FLEET.fleets[0],
+            connections: [bybitWallet, bybitTelemetry, mt5Telemetry],
+          },
+        ],
+      };
+
+      answer(200, fleetWithDetails);
+      const mcp = await connect();
+      const data = dataOf(await call(mcp, "segnals_get_fleet"));
+      expect(data).toEqual(fleetWithDetails);
+
+      const connections = (data.fleets as { connections: FleetConnection[] }[])[0].connections;
+      expect(connections).toHaveLength(3);
+
+      const expectedSources: FleetEquitySource[] = ["venue_wallet", "bot_telemetry", "mt5_telemetry"];
+      expect(connections.map((c) => c.equity_source)).toEqual(expectedSources);
+      expect(connections[0]).toMatchObject({
+        name: "Bybit Demo Wallet",
+        network: "demo",
+        currency: "USDT",
+        equity: 2500.75,
+        equity_source: "venue_wallet",
+        active_bots_on_connection: 1,
+        fleet_bots_on_connection: 0,
+      });
+      expect(connections[1]).toMatchObject({
+        name: "Bybit Testnet Active",
+        network: "testnet",
+        currency: "USDT",
+        equity: 1200.5,
+        equity_source: "bot_telemetry",
+        active_bots_on_connection: 2,
+        fleet_bots_on_connection: 1,
+      });
+      expect(connections[2]).toMatchObject({
+        name: "TegasFX Demo",
+        network: null,
+        currency: "USD",
+        equity: 10000,
+        equity_source: "mt5_telemetry",
+        active_bots_on_connection: 3,
+        fleet_bots_on_connection: 2,
+      });
+      expect(mapFleetResponse(fleetWithDetails)).toEqual(fleetWithDetails);
+    });
+
+    it("documents all 7 connection fields and equity_source modes in segnals_get_fleet description (revert probe)", async () => {
+      const mcp = await connect();
+      const { tools } = await mcp.listTools();
+      const description = tools.find((tool) => tool.name === "segnals_get_fleet")?.description ?? "";
+      for (const term of [
+        "name",
+        "network",
+        "currency",
+        "equity",
+        "equity_source",
+        "mt5_telemetry",
+        "bot_telemetry",
+        "venue_wallet",
+        "active_bots_on_connection",
+        "fleet_bots_on_connection",
+      ]) {
+        expect(description).toContain(term);
+      }
+    });
+
     it("says what to do next for each refusal, chosen by the API's error code", async () => {
       const mcp = await connect();
       const NEW_KEY = "Ask the person for a new key for this account";
@@ -544,6 +656,15 @@ describe("Fleet reads", () => {
         "NOT connections[].equity",
         "never block planning or starting Crypto fleet bots just because connections[].equity is null",
         "only lists bots belonging to the fleet, not manually created bots outside it",
+        // Fleet connections, live equity sources, and master vs manual API key visibility.
+        "equity_source",
+        "mt5_telemetry",
+        "bot_telemetry",
+        "venue_wallet",
+        "active_bots_on_connection",
+        "fleet_bots_on_connection",
+        "A master key sees only its fleet's bots",
+        "active_bots_on_connection tells you whether manually created bots are already running on that connection",
       ]) {
         expect(SERVER_INSTRUCTIONS).toContain(rule);
       }
