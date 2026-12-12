@@ -538,6 +538,12 @@ describe("Fleet reads", () => {
         "Unsupported exchanges (such as grid) are refused",
         "DEMO ACCOUNTS ONLY",
         "segnals_set_bot_capital",
+        // Crypto fleets judge risk on declared capital, not connections[].equity (which may be null).
+        "For Crypto (bybit/phemex) fleets, plan risk checks use each bot's declared capital",
+        'capital + capital_currency: "USD"',
+        "NOT connections[].equity",
+        "never block planning or starting Crypto fleet bots just because connections[].equity is null",
+        "only lists bots belonging to the fleet, not manually created bots outside it",
       ]) {
         expect(SERVER_INSTRUCTIONS).toContain(rule);
       }
