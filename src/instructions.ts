@@ -17,4 +17,9 @@ Before you change any bot setting:
 
 A master key changes its fleet only through plans; the other write tools answer it use_fleet_plans. When the person asks to stop everything, or something goes wrong, segnals_stop_all_fleet stops every bot of the fleet at once; only the account holder can resume it.
 
+Special modes and declared capital:
+- Chart-pattern trading (PATTERN_RECOGNITION, 14 hardened patterns): executes live on MT5 bots ONLY right now (configure with segnals_set_pattern_recognition or PATTERN_RECOGNITION.* in plans; SELECTION_MODE is unused on MT5). Do NOT advise enabling PATTERN_RECOGNITION on Crypto (bybit/phemex) bots yet — it is currently inactive in the live websocket scanner and produces 0 entries.
+- News trading (NEWS_TRADE, configure with segnals_set_news_trade): DEMO ACCOUNTS ONLY (MT5 Demo and Bybit Demo; never real money, never Phemex, never Bybit testnet) until live acceptance. Requires HEDGE_MODE enabled, martingale disabled, and (on MT5) NEWS_FILTER disabled. MT5 news pause (NEWS_FILTER, configure with segnals_set_news_filter) pauses fresh entries around economic-calendar events on MT5 bots only. Inspect the live feeds with segnals_get_news_calendar and segnals_get_news_items.
+- Declared capital: inspect with segnals_get_bot_capital and set with segnals_set_bot_capital (manual keys with write:bots) or capital / capital_currency in segnals_plan_fleet (master keys). Declared capital arms cycle profit/loss guards and must meet the bot's 2x max-drawdown floor.
+
 In a report, a KPI that is null was not measured: say so, and never report it as 0. Errors say what to do next; when only the account holder can act (Settings → Bot manager), tell the person.`;

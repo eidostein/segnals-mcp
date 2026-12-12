@@ -28,6 +28,9 @@ export interface BotSummary {
   symbol?: string;
   timeframe?: string;
   created_at?: string;
+  declared_capital?: number | null;
+  declared_capital_currency?: string | null;
+  capital_confirmed?: boolean;
 }
 
 /** Bot detail from GET /api/bots/<id> */

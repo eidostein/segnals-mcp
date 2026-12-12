@@ -34,6 +34,7 @@ const TOOL_CATALOG = [
   { name: "segnals_get_bot_logs", scope: "read:bots", type: "read" },
   { name: "segnals_get_strategy_schema", scope: "read:bots", type: "read" },
   { name: "segnals_explain_config", scope: "read:bots", type: "read" },
+  { name: "segnals_get_bot_capital", scope: "read:bots", type: "read" },
   // Bots (write/control) — ✋ = requires confirm: true
   { name: "segnals_create_bot", scope: "write:bots", type: "write", confirm: true },
   { name: "segnals_update_bot", scope: "write:bots", type: "write", confirm: true },
@@ -41,6 +42,10 @@ const TOOL_CATALOG = [
   { name: "segnals_stop_bot", scope: "control:bots", type: "write" },
   { name: "segnals_restart_bot", scope: "control:bots", type: "write", confirm: true },
   { name: "segnals_delete_bot", scope: "write:bots", type: "write", confirm: true },
+  { name: "segnals_set_bot_capital", scope: "write:bots", type: "write", confirm: true },
+  { name: "segnals_set_pattern_recognition", scope: "write:bots", type: "write", confirm: true },
+  { name: "segnals_set_news_trade", scope: "write:bots", type: "write", confirm: true },
+  { name: "segnals_set_news_filter", scope: "write:bots", type: "write" },
   // Strategies (write)
   { name: "segnals_create_strategy", scope: "write:strategies", type: "write", confirm: true },
   { name: "segnals_set_indicator_filter", scope: "write:bots", type: "write" },
@@ -53,6 +58,8 @@ const TOOL_CATALOG = [
   { name: "segnals_publish_listing", scope: "write:marketplace", type: "write", confirm: true },
   // News (read). The read:knowledge scope has no tool yet.
   { name: "segnals_get_news", scope: "read:news", type: "read" },
+  { name: "segnals_get_news_calendar", scope: "read:news", type: "read" },
+  { name: "segnals_get_news_items", scope: "read:news", type: "read" },
   // Notifications
   { name: "segnals_get_notifications", scope: "manage:notifications", type: "read" },
   { name: "segnals_set_notifications", scope: "manage:notifications", type: "write" },

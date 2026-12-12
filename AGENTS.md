@@ -235,6 +235,11 @@ The API key is a confidential credential. Never print, echo, log, or paste the u
 | "How is bot 42 performing?" | `segnals_get_bot_performance({ bot_id: 42 })` |
 | "Show bot 42's logs" | `segnals_get_bot_logs({ bot_id: 42 })` |
 | "Explain bot 42's config" / "Is it risky?" | `segnals_explain_config({ bot_id: 42 })` |
+| "What's bot 42's declared capital?" | `segnals_get_bot_capital({ bot_id: 42 })` |
+| "Set bot 42's capital to 1000 USD" | `segnals_set_bot_capital({ bot_id: 42, capital: 1000, currency: "USD" })` ✋ |
+| "Enable chart patterns on MT5 bot 42" | `segnals_set_pattern_recognition({ bot_id: 42, enabled: true, selected_patterns: ["bull_flag"], timeframe: "1h" })` ✋ |
+| "Enable news trading on demo bot 42" | `segnals_set_news_trade({ bot_id: 42, engine: "mt5", enabled: true, impact: ["high"] })` ✋ |
+| "Pause MT5 bot 42 around high-impact news" | `segnals_set_news_filter({ bot_id: 42, enabled: true, impact: ["high"], minutes_before: 15, minutes_after: 15 })` |
 | "What settings can I change?" | `segnals_get_strategy_schema({ bot_id: 42 })` |
 | "Create a new bot on Bybit" | `segnals_create_bot({ exchange: "bybit" })` ✋ |
 | "Update bot 42's leverage to 5x" | `segnals_update_bot({ bot_id: 42, config: { TRADING_PARAMS: { LEVERAGE: 5 } } })` ✋ |
@@ -250,6 +255,8 @@ The API key is a confidential credential. Never print, echo, log, or paste the u
 | "Publish bot 42 to marketplace" | `segnals_publish_listing({ source_bot_id: 42, ... })` ✋ |
 | "Show my listings" | `segnals_my_listings` |
 | "What's in the news?" | `segnals_get_news` |
+| "What high-impact calendar events are coming up?" | `segnals_get_news_calendar({ impact: ["high"], hours: 48 })` |
+| "Show recent Binance/Bybit announcements" | `segnals_get_news_items({ source: ["binance_announcements", "bybit_announcements"] })` |
 | "What's my subscription?" | `segnals_get_subscription` |
 | "Which exchanges am I connected to?" | `segnals_list_connections` |
 | "Show my notification settings" | `segnals_get_notifications` |
@@ -263,7 +270,7 @@ The API key is a confidential credential. Never print, echo, log, or paste the u
 
 ---
 
-## 7. Available Tools (39 total)
+## 7. Available Tools (46 total)
 
 Every tool takes `account`, the label of the account to act on. With one account it is
 optional; with several it is required, and the answer of a call without it lists the labels.
@@ -295,11 +302,16 @@ Every answer starts with the label it acted on. Never act on an account the user
 - `segnals_get_bot_logs` — execution logs
 - `segnals_get_strategy_schema` — config schema for a bot
 - `segnals_explain_config` — a bot's config with risk warnings (martingale, leverage above 10x, stop-loss missing or 0)
+- `segnals_get_bot_capital` — a bot's declared trading capital, drawdown floor, currency options, and history
 
 ### Bots — Write (`write:bots`) ✋
 - `segnals_create_bot` ✋ — create a new bot (starts stopped)
 - `segnals_update_bot` ✋ — update bot config (flags risky combos)
 - `segnals_delete_bot` ✋ — permanently delete a bot
+- `segnals_set_bot_capital` ✋ — declare a bot's trading capital and optional currency (`PATCH /bots/<id>/capital`)
+- `segnals_set_pattern_recognition` ✋ — configure the 14 hardened chart patterns (`PATTERN_RECOGNITION`; live on MT5 only — Crypto is currently inactive in the live websocket scanner; `SELECTION_MODE` unused)
+- `segnals_set_news_trade` ✋ — configure MT5 Demo or Bybit Demo news trading (`NEWS_TRADE`; demo-only until live acceptance; requires `HEDGE_MODE` on, martingale off, and `NEWS_FILTER` off on MT5)
+- `segnals_set_news_filter` — configure MT5 economic-calendar news pause (`NEWS_FILTER`; MT5 only, no confirmation needed)
 
 ### Bots — Control (`control:bots`) ✋
 - `segnals_start_bot` ✋ — start a bot (cold-start cycle)
@@ -321,6 +333,8 @@ Every answer starts with the label it acted on. Never act on an account the user
 
 ### News (`read:news`)
 - `segnals_get_news` — market newsfeed
+- `segnals_get_news_calendar` — economic calendar (ForexFactory + BLS US actuals) used by MT5 `NEWS_FILTER` and `NEWS_TRADE`
+- `segnals_get_news_items` — ingested crypto and central-bank news items backing Bybit Demo `NEWS_TRADE`
 
 There is no tool for sentiment, live prices or help search, and the `read:knowledge`
 scope has no tool yet. If a user asks for one of these, say it is not available.

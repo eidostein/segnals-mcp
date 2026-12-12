@@ -1,6 +1,6 @@
 # Tools Reference
 
-The server has 39 tools and one resource template, `segnals://settings/{engine}`. All tools are prefixed `segnals_` to avoid name collisions in multi-MCP setups.
+The server has 46 tools and one resource template, `segnals://settings/{engine}`. All tools are prefixed `segnals_` to avoid name collisions in multi-MCP setups.
 
 ## The `account` argument
 
@@ -132,6 +132,12 @@ called.
 - **Purpose:** Review a bot's config for risk. Returns the config with warnings for three settings: martingale enabled (`MARTINGALE.ENABLED`), leverage above 10x (`TRADING_PARAMS.LEVERAGE`), and a stop-loss that is missing or 0 (`STOP_LOSS.VALUE_PCT`)
 - **Example:** `segnals_explain_config({ bot_id: 42 })`
 
+### `segnals_get_bot_capital`
+- **Scope:** `read:bots`
+- **Params:** `bot_id` (required, integer)
+- **Purpose:** Read a bot's declared trading capital, change history, 2x drawdown floor (`required_minimum` in USD), `save_currency`, offered `currencies` (USD/USC on MT5 cent accounts), and `works_with` basis when unset. Also works with a master key
+- **Example:** `segnals_get_bot_capital({ bot_id: 42 })`
+
 ## Bots (Write/Control) ✋
 
 ### `segnals_create_bot` ✋
@@ -173,6 +179,30 @@ called.
 - **Params:** `bot_id` (required), `confirm` (boolean)
 - **Purpose:** Permanently delete a bot (irreversible)
 - **Example:** `segnals_delete_bot({ bot_id: 42, confirm: true })`
+
+### `segnals_set_bot_capital` ✋
+- **Scope:** `write:bots`
+- **Params:** `bot_id` (required), `capital` (required, > 0), `currency` (optional: `USD` | `USC` | `USDT` | `USDC`), `note` (optional, max 200 chars), `confirm` (boolean)
+- **Purpose:** Declare a bot's trading capital via `PATCH /bots/<id>/capital`. Appends to capital history, confirms capital, and arms cycle profit/loss guards. Must meet the 2x max-drawdown floor (`1,000 USC = $10`). Master keys declare capital via `segnals_plan_fleet` instead
+- **Example:** `segnals_set_bot_capital({ bot_id: 42, capital: 1000, currency: "USD", confirm: true })`
+
+### `segnals_set_pattern_recognition` ✋
+- **Scope:** `write:bots`
+- **Params:** `bot_id` (required), `enabled` (required), `selected_patterns` (optional, subset of the 14 hardened patterns), `minimum_confidence` (optional, 0–100, default 70), `timeframe` (optional; MT5 EA spellings: `1`/`m1`/`1m`, `5`/`m5`/`5m`, `15`/`m15`/`15m`, `30`/`m30`/`30m`, `60`/`h1`/`1h`, `240`/`h4`/`4h`, `1440`/`d1`/`d`/`1d`), `lookback_periods` (optional, 1–500, default 50), `pattern_recency_candles` (optional, 1–100, default 2), `lookback_hours` (optional, > 0–720, default 8), `confirm` (boolean)
+- **Purpose:** Configure chart-pattern entry selection (`PATTERN_RECOGNITION`). Live execution runs on **MT5 bots only** right now; Crypto `PATTERN_RECOGNITION` is currently inactive in the live websocket scanner (0 entries). `SELECTION_MODE` is unused on MT5 and never written
+- **Example:** `segnals_set_pattern_recognition({ bot_id: 42, enabled: true, selected_patterns: ["bull_flag", "double_bottom"], timeframe: "1h", minimum_confidence: 70, confirm: true })`
+
+### `segnals_set_news_trade` ✋
+- **Scope:** `write:bots`
+- **Params:** `bot_id` (required), `engine` (required: `"mt5"` | `"bybit"`), `enabled` (required), `time_exit_minutes` (optional, 1–240), `confirm` (boolean); MT5 only: `impact`, `currencies`, `entry_delay_seconds` (0–300), `entry_window_seconds` (15–600), `max_spread_pct` (0.001–2.0); Bybit only: `event_types` (12 AI types + 4 venue listing/delisting classes), `max_age_seconds` (30–900), `min_confidence` (0–1)
+- **Purpose:** Configure `NEWS_TRADE` on **DEMO accounts only** (MT5 Demo or Bybit Demo) until live acceptance. Requires `HEDGE_MODE` on, martingale off, and (on MT5) `NEWS_FILTER` off. Real money, Phemex, and Bybit testnet/mainnet are refused by the backend
+- **Example:** `segnals_set_news_trade({ bot_id: 42, engine: "mt5", enabled: true, impact: ["high"], currencies: ["USD", "EUR"], time_exit_minutes: 30, confirm: true })`
+
+### `segnals_set_news_filter`
+- **Scope:** `write:bots`
+- **Params:** `bot_id` (required), `enabled` (required), `impact` (optional: `high` | `medium` | `low` | `holiday`), `minutes_before` (optional, 0–120, default 15), `minutes_after` (optional, 0–120, default 15), `currencies` (optional, up to 20 FX codes; `[]` derives from traded symbol)
+- **Purpose:** Configure the MT5 economic-calendar news pause (`NEWS_FILTER`, no confirmation required). Pauses fresh entries around matching events while open positions and protections continue. MT5 only (cannot be enabled alongside `NEWS_TRADE.ENABLED`)
+- **Example:** `segnals_set_news_filter({ bot_id: 42, enabled: true, impact: ["high", "medium"], minutes_before: 15, minutes_after: 15 })`
 
 ## Strategies (Write)
 
@@ -235,6 +265,18 @@ called.
 - **Scope:** `read:news`
 - **Purpose:** Get the market newsfeed
 - **Example:** `segnals_get_news()`
+
+### `segnals_get_news_calendar`
+- **Scope:** `read:news`
+- **Params:** `currencies` (optional, list of codes), `impact` (optional: `high` | `medium` | `low` | `holiday`), `hours` (optional, 1–168, default 72)
+- **Purpose:** Read the shared economic calendar (`GET /news/calendar`, ForexFactory + BLS US actuals) that drives MT5 `NEWS_FILTER` and `NEWS_TRADE`. Always returns `fetched_at` and `stale`
+- **Example:** `segnals_get_news_calendar({ currencies: ["USD", "EUR"], impact: ["high"], hours: 48 })`
+
+### `segnals_get_news_items`
+- **Scope:** `read:news`
+- **Params:** `source` (optional, list of intake source names), `since` (optional, ISO 8601 timestamp with timezone), `limit` (optional, 1–500, default 100)
+- **Purpose:** Read ingested crypto and central-bank news items (`GET /news/items`) newest first by `ingested_at` — the feed backing Bybit Demo `NEWS_TRADE`
+- **Example:** `segnals_get_news_items({ source: ["binance_announcements", "bybit_announcements"], limit: 25 })`
 
 Market sentiment, live prices and help search have no tool, and the `read:knowledge`
 scope has no tool yet.

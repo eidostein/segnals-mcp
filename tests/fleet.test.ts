@@ -532,6 +532,11 @@ describe("Fleet reads", () => {
         // The fleet step is for a master key only: a manual key never reads a fleet.
         "If the account's key is a master key (it reads a fleet), read the fleet with segnals_get_fleet",
         "A key from Settings → API Keys has no fleet; skip this step for it.",
+        // Honest boundaries for pattern recognition, demo news trading, and declared capital.
+        "PATTERN_RECOGNITION, 14 hardened patterns",
+        "Do NOT advise enabling PATTERN_RECOGNITION on Crypto",
+        "DEMO ACCOUNTS ONLY",
+        "segnals_set_bot_capital",
       ]) {
         expect(SERVER_INSTRUCTIONS).toContain(rule);
       }
