@@ -366,6 +366,11 @@ Plan per account, show the person the diff, and apply only what the person appro
 fleet through plans only: the other write tools answer it `use_fleet_plans`. Never say a real-money bot started
 until the plan says `applied`.
 
+For Crypto (`bybit`/`phemex`) fleets, plan risk checks use each bot's declared `capital` (`capital` +
+`capital_currency: "USD"`), NOT `connections[].equity` — never block planning or starting Crypto fleet bots
+just because `connections[].equity` is null (and remember the master key only lists bots belonging to the
+fleet, not manually created bots outside it).
+
 ---
 
 ## 8. Error Handling
