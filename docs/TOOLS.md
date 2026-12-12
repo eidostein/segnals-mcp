@@ -187,9 +187,9 @@ called.
 - **Example:** `segnals_set_bot_capital({ bot_id: 42, capital: 1000, currency: "USD", confirm: true })`
 
 ### `segnals_set_pattern_recognition` ✋
-- **Scope:** `write:bots`
-- **Params:** `bot_id` (required), `enabled` (required), `selected_patterns` (optional, subset of the 14 hardened patterns), `minimum_confidence` (optional, 0–100, default 70), `timeframe` (optional; MT5 EA spellings: `1`/`m1`/`1m`, `5`/`m5`/`5m`, `15`/`m15`/`15m`, `30`/`m30`/`30m`, `60`/`h1`/`1h`, `240`/`h4`/`4h`, `1440`/`d1`/`d`/`1d`), `lookback_periods` (optional, 1–500, default 50), `pattern_recency_candles` (optional, 1–100, default 2), `lookback_hours` (optional, > 0–720, default 8), `confirm` (boolean)
-- **Purpose:** Configure chart-pattern entry selection (`PATTERN_RECOGNITION`). Live execution runs on **MT5 bots only** right now; Crypto `PATTERN_RECOGNITION` is currently inactive in the live websocket scanner (0 entries). `SELECTION_MODE` is unused on MT5 and never written
+- **Scope:** `write:bots` (also reads the bot via `read:bots` to verify its exchange and stored config)
+- **Params:** `bot_id` (required), `enabled` (required), `selected_patterns` (optional, subset of the 14 hardened patterns), `minimum_confidence` (optional, 0–100, default 70), `timeframe` (optional; MT5 EA spellings: `1`/`m1`/`1m`, `5`/`m5`/`5m`, `15`/`m15`/`15m`, `30`/`m30`/`30m`, `60`/`h1`/`1h`, `240`/`h4`/`4h`, `1440`/`d1`/`d`/`1d`; Crypto spellings: `1`/`1m`, `3`/`3m`, `5`/`5m`, `15`/`15m`, `30`/`30m`, `60`/`1h`, `120`/`2h`, `240`/`4h`, `360`/`6h`, `720`/`12h`, `1440`/`d`/`1d`, `10080`/`w`/`1w`), `lookback_periods` (optional, 1–500, default 50), `pattern_recency_candles` (optional, 0–100, default 2), `lookback_hours` (optional, > 0–720, default 8), `pattern_scan_min_interval_s` (optional, Crypto only, 0–3600, default 60), `confirm` (boolean)
+- **Purpose:** Configure chart-pattern entry selection (`PATTERN_RECOGNITION`) on **MT5, Bybit, or Phemex** bots. Fails closed on unsupported or unreadable exchanges (e.g., `grid`) and refuses Crypto-only `pattern_scan_min_interval_s` on MT5. `SELECTION_MODE` is unused by both engines and never written
 - **Example:** `segnals_set_pattern_recognition({ bot_id: 42, enabled: true, selected_patterns: ["bull_flag", "double_bottom"], timeframe: "1h", minimum_confidence: 70, confirm: true })`
 
 ### `segnals_set_news_trade` ✋

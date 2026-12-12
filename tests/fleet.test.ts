@@ -534,7 +534,8 @@ describe("Fleet reads", () => {
         "A key from Settings → API Keys has no fleet; skip this step for it.",
         // Honest boundaries for pattern recognition, demo news trading, and declared capital.
         "PATTERN_RECOGNITION, 14 hardened patterns",
-        "Do NOT advise enabling PATTERN_RECOGNITION on Crypto",
+        "supported on MT5, Bybit, and Phemex bots",
+        "Unsupported exchanges (such as grid) are refused",
         "DEMO ACCOUNTS ONLY",
         "segnals_set_bot_capital",
       ]) {

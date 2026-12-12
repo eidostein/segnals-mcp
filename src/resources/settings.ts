@@ -46,7 +46,7 @@ export function registerSettingsResource(server: McpServer, accounts: Accounts):
       title: "Segnals settings catalog",
       description:
         "Every setting of one engine (mt5, bybit, phemex, grid), as GET /settings/catalog answers it — " +
-        "including PATTERN_RECOGNITION (14 hardened chart patterns; executes live on MT5 only — Crypto PATTERN_RECOGNITION is currently inactive in the live websocket scanner and produces 0 entries; SELECTION_MODE is unused on MT5), " +
+        "including PATTERN_RECOGNITION (14 hardened chart patterns; supported on MT5, Bybit, and Phemex; SELECTION_MODE is unused), " +
         "NEWS_FILTER (MT5 economic-calendar news pause), and NEWS_TRADE (demo-only news trading on MT5 Demo and Bybit Demo until live acceptance; requires HEDGE_MODE on and martingale off). " +
         "Read it before planning or changing any bot setting. Read with the program's first account; " +
         "segnals_get_settings_catalog takes an account argument.",

@@ -9,7 +9,10 @@ import { ForbiddenError } from "../../src/errors.js";
 import {
   CHART_PATTERNS,
   CRYPTO_NEWS_EVENT_TYPES,
+  CRYPTO_PATTERN_TIMEFRAMES,
   FX_CURRENCIES,
+  MT5_EA_TIMEFRAMES,
+  PATTERN_RECOGNITION_EXCHANGES,
   registerWriteBotTools,
 } from "../../src/tools/write-bots.js";
 
@@ -387,11 +390,30 @@ describe("segnals_set_bot_capital", () => {
 });
 
 describe("segnals_set_pattern_recognition", () => {
-  it("exposes the exact 14 hardened chart patterns", () => {
-    expect(CHART_PATTERNS).toHaveLength(14);
-    expect(CHART_PATTERNS).toContain("bull_flag");
-    expect(CHART_PATTERNS).toContain("sfp_high");
-    expect(CHART_PATTERNS).toContain("accumulation_range");
+  it("exposes the exact 14 hardened chart patterns, supported exchanges, and timeframe sets", () => {
+    expect(CHART_PATTERNS).toEqual([
+      "rising_wedge",
+      "parabolic_blowoff",
+      "distribution_range",
+      "bear_flag",
+      "head_and_shoulders",
+      "ascending_channel",
+      "sfp_high",
+      "falling_wedge",
+      "inverse_head_and_shoulders",
+      "double_bottom",
+      "cup_and_handle",
+      "bull_flag",
+      "ascending_triangle",
+      "accumulation_range",
+    ]);
+    expect([...PATTERN_RECOGNITION_EXCHANGES].sort()).toEqual(["bybit", "mt5", "phemex"]);
+    expect(MT5_EA_TIMEFRAMES.has("h1")).toBe(true);
+    expect(MT5_EA_TIMEFRAMES.has("2h")).toBe(false);
+    expect(CRYPTO_PATTERN_TIMEFRAMES.has("2h")).toBe(true);
+    expect(CRYPTO_PATTERN_TIMEFRAMES.has("3m")).toBe(true);
+    expect(CRYPTO_PATTERN_TIMEFRAMES.has("1w")).toBe(true);
+    expect(CRYPTO_PATTERN_TIMEFRAMES.has("h1")).toBe(false);
   });
 
   it("previews MT5 pattern config cleanly and never writes SELECTION_MODE", async () => {
@@ -466,22 +488,172 @@ describe("segnals_set_pattern_recognition", () => {
     expect(putSpy).not.toHaveBeenCalled();
   });
 
-  it("warns honestly when enabling PATTERN_RECOGNITION on a Crypto bot", async () => {
+  it("refuses Crypto-only pattern_scan_min_interval_s on MT5 bots before writing", async () => {
     const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 12, name: "FX Bot", exchange: "mt5", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    const result = await handler({
+      bot_id: 12,
+      enabled: true,
+      selected_patterns: ["bull_flag"],
+      pattern_scan_min_interval_s: 30,
+      confirm: true,
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("Crypto-only");
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+
+  it("previews and writes PATTERN_RECOGNITION on Bybit without inactivity warning", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
     vi.spyOn(client, "get").mockResolvedValue({
       bot: { id: 20, name: "Bybit Bot", exchange: "bybit", status: "stopped", config: {} },
     });
 
     const handler = getHandler(handlers, "segnals_set_pattern_recognition");
-    const result = await handler({
+    const previewRes = await handler({
       bot_id: 20,
       enabled: true,
-      selected_patterns: ["bull_flag"],
+      selected_patterns: ["bull_flag", "sfp_high"],
+      timeframe: "2h",
+      pattern_scan_min_interval_s: 30,
       confirm: false,
     });
 
+    expect(putSpy).not.toHaveBeenCalled();
+    const preview = JSON.parse(previewRes.content[0].text);
+    expect(preview.warnings).toEqual([]);
+    expect(preview.preview).toContain("BYBIT");
+    expect(preview.written).toEqual({
+      PATTERN_RECOGNITION: {
+        ENABLED: true,
+        SELECTED_PATTERNS: ["bull_flag", "sfp_high"],
+        TIMEFRAME: "2h",
+        PATTERN_SCAN_MIN_INTERVAL_S: 30,
+      },
+    });
+
+    const execRes = await handler({
+      bot_id: 20,
+      enabled: true,
+      selected_patterns: ["bull_flag", "sfp_high"],
+      timeframe: "2h",
+      pattern_scan_min_interval_s: 30,
+      confirm: true,
+    });
+
+    const exec = JSON.parse(execRes.content[0].text);
+    expect(exec.executed).toBe(true);
+    expect(exec.warnings).toEqual([]);
+    expect(putSpy).toHaveBeenCalledWith("/bots/20", {
+      config: {
+        PATTERN_RECOGNITION: {
+          ENABLED: true,
+          SELECTED_PATTERNS: ["bull_flag", "sfp_high"],
+          TIMEFRAME: "2h",
+          PATTERN_SCAN_MIN_INTERVAL_S: 30,
+        },
+      },
+      client: "mcp",
+    });
+  });
+
+  it("previews and writes PATTERN_RECOGNITION on Phemex without inactivity warning", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 21, name: "Phemex Bot", exchange: "phemex", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    const result = await handler({
+      bot_id: 21,
+      enabled: true,
+      selected_patterns: ["double_bottom"],
+      timeframe: "15m",
+      confirm: true,
+    });
+
     const data = JSON.parse(result.content[0].text);
-    expect(data.warnings.some((w: string) => w.includes("inactive in the live websocket scanner"))).toBe(true);
+    expect(data.executed).toBe(true);
+    expect(data.warnings).toEqual([]);
+    expect(putSpy).toHaveBeenCalledWith("/bots/21", {
+      config: {
+        PATTERN_RECOGNITION: {
+          ENABLED: true,
+          SELECTED_PATTERNS: ["double_bottom"],
+          TIMEFRAME: "15m",
+        },
+      },
+      client: "mcp",
+    });
+  });
+
+  it("refuses invalid or silent-fallback Crypto timeframe before writing", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 20, name: "Bybit Bot", exchange: "bybit", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    for (const badTf of ["h1", "m15", "90m", "bogus"]) {
+      const result = await handler({
+        bot_id: 20,
+        enabled: true,
+        selected_patterns: ["bull_flag"],
+        timeframe: badTf,
+        confirm: true,
+      });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain("not a valid Crypto timeframe");
+    }
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on unsupported exchanges before writing", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+
+    for (const badExchange of ["grid", "binance", ""]) {
+      vi.spyOn(client, "get").mockResolvedValueOnce({
+        bot: { id: 30, name: "Other Bot", exchange: badExchange, status: "stopped", config: {} },
+      });
+
+      const result = await handler({
+        bot_id: 30,
+        enabled: true,
+        selected_patterns: ["bull_flag"],
+        confirm: true,
+      });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain("unsupported exchange");
+    }
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when bot exchange cannot be verified (GET /bots/<id> fails)", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    vi.spyOn(client, "get").mockRejectedValue(new ForbiddenError("This key lacks the required scope (`read:bots`)"));
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    const result = await handler({
+      bot_id: 31,
+      enabled: true,
+      selected_patterns: ["bull_flag"],
+      confirm: true,
+    });
+
+    expect(result.isError).toBe(true);
+    expect(putSpy).not.toHaveBeenCalled();
   });
 
   it("writes PATTERN_RECOGNITION via PUT /bots/<id> when confirm=true", async () => {
