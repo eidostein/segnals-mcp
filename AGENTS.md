@@ -237,7 +237,7 @@ The API key is a confidential credential. Never print, echo, log, or paste the u
 | "Explain bot 42's config" / "Is it risky?" | `segnals_explain_config({ bot_id: 42 })` |
 | "What's bot 42's declared capital?" | `segnals_get_bot_capital({ bot_id: 42 })` |
 | "Set bot 42's capital to 1000 USD" | `segnals_set_bot_capital({ bot_id: 42, capital: 1000, currency: "USD" })` ✋ |
-| "Enable chart patterns on MT5 bot 42" | `segnals_set_pattern_recognition({ bot_id: 42, enabled: true, selected_patterns: ["bull_flag"], timeframe: "1h" })` ✋ |
+| "Enable chart patterns on bot 42" | `segnals_set_pattern_recognition({ bot_id: 42, enabled: true, selected_patterns: ["bull_flag"], timeframe: "1h" })` ✋ |
 | "Enable news trading on demo bot 42" | `segnals_set_news_trade({ bot_id: 42, engine: "mt5", enabled: true, impact: ["high"] })` ✋ |
 | "Pause MT5 bot 42 around high-impact news" | `segnals_set_news_filter({ bot_id: 42, enabled: true, impact: ["high"], minutes_before: 15, minutes_after: 15 })` |
 | "What settings can I change?" | `segnals_get_strategy_schema({ bot_id: 42 })` |
@@ -309,7 +309,7 @@ Every answer starts with the label it acted on. Never act on an account the user
 - `segnals_update_bot` ✋ — update bot config (flags risky combos)
 - `segnals_delete_bot` ✋ — permanently delete a bot
 - `segnals_set_bot_capital` ✋ — declare a bot's trading capital and optional currency (`PATCH /bots/<id>/capital`)
-- `segnals_set_pattern_recognition` ✋ — configure the 14 hardened chart patterns (`PATTERN_RECOGNITION`; live on MT5 only — Crypto is currently inactive in the live websocket scanner; `SELECTION_MODE` unused)
+- `segnals_set_pattern_recognition` ✋ — configure the 14 hardened chart patterns (`PATTERN_RECOGNITION` on MT5, Bybit, or Phemex; fails closed on unsupported exchanges; `SELECTION_MODE` unused)
 - `segnals_set_news_trade` ✋ — configure MT5 Demo or Bybit Demo news trading (`NEWS_TRADE`; demo-only until live acceptance; requires `HEDGE_MODE` on, martingale off, and `NEWS_FILTER` off on MT5)
 - `segnals_set_news_filter` — configure MT5 economic-calendar news pause (`NEWS_FILTER`; MT5 only, no confirmation needed)
 

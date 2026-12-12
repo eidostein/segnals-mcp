@@ -100,7 +100,7 @@ The server exposes **46 distinct tools** and one resource template structured ac
 *   **Account & Meta**: Verify the key and read the account tier, subscription, and which exchanges are connected.
 *   **Stats**: Read the dashboard and profit/loss for a period (24h, 7d, 30d, all, or a date range), per-bot performance, and trades.
 *   **Life Cycle Control & Capital**: Create, update, start, stop, restart, and delete bots; read and declare bot trading capital.
-*   **Filters, Chart Patterns & News Trading**: Switch indicator gates (ADX, RSI, EMA, ATR), configure MT5 14-pattern recognition (`PATTERN_RECOGNITION` — MT5 live only), MT5 news pause (`NEWS_FILTER`), and demo-only news trading (`NEWS_TRADE` — MT5 Demo & Bybit Demo).
+*   **Filters, Chart Patterns & News Trading**: Switch indicator gates (ADX, RSI, EMA, ATR), configure 14-pattern recognition (`PATTERN_RECOGNITION` — MT5, Bybit, and Phemex), MT5 news pause (`NEWS_FILTER`), and demo-only news trading (`NEWS_TRADE` — MT5 Demo & Bybit Demo).
 *   **Marketplace**: Browse listings, copy paid or free strategies, and manage public offerings.
 *   **Market Feed & Calendar**: Read the market newsfeed, ForexFactory economic calendar, and crypto/central-bank news intake items.
 *   **Settings Catalog**: Every setting of each engine (mt5, bybit, phemex, grid) with its type, unit, range, default, meaning and money flag, as a tool and as the resource `segnals://settings/{engine}`.
@@ -299,7 +299,7 @@ The following table summarizes the **46 tools** exposed by the Segnals MCP serve
 | `segnals_update_bot` | Write | Change a bot's config or name. | `write:bots` | ✋ **Yes** |
 | `segnals_delete_bot` | Write | Permanently delete a bot. | `write:bots` | ✋ **Yes** |
 | `segnals_set_bot_capital` | Write | Declare a bot's trading capital and optional currency. | `write:bots` | ✋ **Yes** |
-| `segnals_set_pattern_recognition` | Write | Configure the 14 hardened chart patterns (live on MT5 only; SELECTION_MODE unused). | `write:bots` | ✋ **Yes** |
+| `segnals_set_pattern_recognition` | Write | Configure the 14 hardened chart patterns on MT5, Bybit, or Phemex bots (SELECTION_MODE unused). | `write:bots` | ✋ **Yes** |
 | `segnals_set_news_trade` | Write | Configure MT5 Demo or Bybit Demo news trading (demo-only until live acceptance). | `write:bots` | ✋ **Yes** |
 | `segnals_set_news_filter` | Write | Configure the MT5 economic-calendar news pause (NEWS_FILTER). | `write:bots` | No |
 | `segnals_start_bot` | Control | Start a bot. | `control:bots` | ✋ **Yes** |

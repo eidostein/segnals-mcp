@@ -14,6 +14,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SegnalsClient } from "../client.js";
+import { SegnalsApiError } from "../errors.js";
 import type { BotDetail } from "../types.js";
 import { CAPITAL_CURRENCIES } from "./fleet-plans.js";
 import { ok, err, isUseFleetPlans } from "./helpers.js";
@@ -61,6 +62,30 @@ export const MT5_EA_TIMEFRAMES = new Set([
   "240", "h4", "4h",
   "1440", "d1", "d", "1d",
 ]);
+
+/**
+ * Every timeframe spelling Crypto `TradingStrategy.find_pattern_opportunities` resolves to a
+ * valid venue OHLCV interval (`segnals-test/template_bots/crypto/core/strategy.py`,
+ * `_CANONICAL_MINUTES` / `_normalize_pattern_timeframe`). Spellings outside this set either
+ * fall back silently to 1h ("h1", "m15", "d1") or produce unsupported intervals ("90m").
+ */
+export const CRYPTO_PATTERN_TIMEFRAMES = new Set([
+  "1", "1m",
+  "3", "3m",
+  "5", "5m",
+  "15", "15m",
+  "30", "30m",
+  "60", "1h",
+  "120", "2h",
+  "240", "4h",
+  "360", "6h",
+  "720", "12h",
+  "1440", "d", "1d",
+  "10080", "w", "1w",
+]);
+
+/** Exchanges whose trading engines execute `PATTERN_RECOGNITION`. */
+export const PATTERN_RECOGNITION_EXCHANGES = new Set(["mt5", "bybit", "phemex"]);
 
 /**
  * The 27 FX currency codes accepted by MT5 NEWS_FILTER.CURRENCIES and NEWS_TRADE.CURRENCIES
@@ -178,7 +203,7 @@ IMPORTANT: Never ask for or accept exchange API keys/secrets — users enter tho
 TWO-STEP CONFIRMATION: Call without confirm to preview changes and see risk warnings. Call with confirm: true to apply.
 The config is merged into the stored one, so send only the keys you change, nested as segnals_get_bot shows them, e.g. { TRADING_PARAMS: { LEVERAGE: 5 } }.
 The preview reads the bot (scope read:bots) to warn about the config it would hold after the update: martingale enabled, leverage above 10x, stop-loss missing or 0.
-For validated configuration of declared capital, MT5 chart-pattern trading (PATTERN_RECOGNITION), demo news trading (NEWS_TRADE), or MT5 news pause (NEWS_FILTER), prefer segnals_set_bot_capital, segnals_set_pattern_recognition, segnals_set_news_trade, and segnals_set_news_filter.
+For validated configuration of declared capital, chart-pattern trading (PATTERN_RECOGNITION on MT5, Bybit, or Phemex), demo news trading (NEWS_TRADE), or MT5 news pause (NEWS_FILTER), prefer segnals_set_bot_capital, segnals_set_pattern_recognition, segnals_set_news_trade, and segnals_set_news_filter.
 IMPORTANT: Never include exchange API keys/secrets in the config — users enter those in the dashboard.`,
     {
       bot_id: z.number().int().positive().describe("Bot ID to update"),
@@ -544,20 +569,21 @@ Master keys declare capital through segnals_plan_fleet (capital / capital_curren
   // ── segnals_set_pattern_recognition ✋ ──
   server.tool(
     "segnals_set_pattern_recognition",
-    `Configure chart-pattern entry selection (PATTERN_RECOGNITION) on a bot. Requires scope: write:bots.
+    `Configure chart-pattern entry selection (PATTERN_RECOGNITION) on an MT5, Bybit, or Phemex bot. Requires scope: write:bots (and read:bots to verify the bot's exchange and stored config).
 
 TWO-STEP CONFIRMATION: Call without confirm (or confirm: false) to preview. Call with confirm: true to apply.
-LIVE EXECUTION NOTE: PATTERN_RECOGNITION executes end-to-end on MT5 bots ONLY right now. On Crypto bots (Bybit/Phemex), the live websocket scanner currently skips PATTERN_RECOGNITION (0 entries) — do NOT advise enabling it on Crypto bots yet.
+SUPPORTED EXCHANGES: Executes live on MT5, Bybit, and Phemex bots (unsupported or unreadable exchanges fail closed and nothing is written).
 Hardened 14 patterns (selected_patterns):
 - Bearish (7): rising_wedge, parabolic_blowoff, distribution_range, bear_flag, head_and_shoulders, ascending_channel, sfp_high
 - Bullish (7): falling_wedge, inverse_head_and_shoulders, double_bottom, cup_and_handle, bull_flag, ascending_triangle, accumulation_range
-Writes only the 7 engine-read keys: ENABLED, SELECTED_PATTERNS, MINIMUM_CONFIDENCE, TIMEFRAME, LOOKBACK_PERIODS, PATTERN_RECENCY_CANDLES, LOOKBACK_HOURS.
-NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is never written by this tool.`,
+Shared engine-read keys: ENABLED, SELECTED_PATTERNS, MINIMUM_CONFIDENCE, TIMEFRAME, LOOKBACK_PERIODS, PATTERN_RECENCY_CANDLES, LOOKBACK_HOURS.
+Crypto-only optional key: PATTERN_SCAN_MIN_INTERVAL_S (websocket ticker loop scan throttle in seconds; 0 disables throttling; default 60).
+NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by either the MT5 or Crypto engine and is never written by this tool.`,
     {
       bot_id: z.number().int().positive().max(MOST_BOT_ID).describe("Bot ID to configure"),
       enabled: z
         .boolean()
-        .describe("Enable or disable PATTERN_RECOGNITION (when on with selected_patterns, replaces price-change scan on MT5)"),
+        .describe("Enable or disable PATTERN_RECOGNITION (when on with selected_patterns, replaces the price-change scan)"),
       selected_patterns: z
         .array(z.enum(CHART_PATTERNS))
         .min(1)
@@ -577,7 +603,7 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is ne
         .max(16)
         .optional()
         .describe(
-          "Candle timeframe (PATTERN_RECOGNITION.TIMEFRAME). MT5 EA spellings: 1/m1/1m, 5/m5/5m, 15/m15/15m, 30/m30/30m, 60/h1/1h, 240/h4/4h, 1440/d1/d/1d.",
+          "Candle timeframe (PATTERN_RECOGNITION.TIMEFRAME). MT5 EA spellings: 1/m1/1m, 5/m5/5m, 15/m15/15m, 30/m30/30m, 60/h1/1h, 240/h4/4h, 1440/d1/d/1d. Crypto (Bybit/Phemex) spellings: 1/1m, 3/3m, 5/5m, 15/15m, 30/30m, 60/1h, 120/2h, 240/4h, 360/6h, 720/12h, 1440/d/1d, 10080/w/1w.",
         ),
       lookback_periods: z
         .number()
@@ -589,7 +615,7 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is ne
       pattern_recency_candles: z
         .number()
         .int()
-        .min(1)
+        .min(0)
         .max(100)
         .optional()
         .describe("Pattern counts only if completed within this many latest candles (default 2; PATTERN_RECOGNITION.PATTERN_RECENCY_CANDLES)"),
@@ -600,6 +626,15 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is ne
         .max(720)
         .optional()
         .describe("Hours of history the pattern scan reads (default 8; PATTERN_RECOGNITION.LOOKBACK_HOURS)"),
+      pattern_scan_min_interval_s: z
+        .number()
+        .finite()
+        .min(0)
+        .max(3600)
+        .optional()
+        .describe(
+          "Crypto only (Bybit/Phemex): minimum seconds between OHLCV pattern scans in the websocket ticker loop (0 disables throttling, default 60; PATTERN_RECOGNITION.PATTERN_SCAN_MIN_INTERVAL_S)",
+        ),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
     { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
@@ -612,6 +647,7 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is ne
       lookback_periods,
       pattern_recency_candles,
       lookback_hours,
+      pattern_scan_min_interval_s,
       confirm,
     }) => {
       try {
@@ -624,20 +660,49 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is ne
         if (lookback_periods !== undefined) block.LOOKBACK_PERIODS = lookback_periods;
         if (pattern_recency_candles !== undefined) block.PATTERN_RECENCY_CANDLES = pattern_recency_candles;
         if (lookback_hours !== undefined) block.LOOKBACK_HOURS = lookback_hours;
+        if (pattern_scan_min_interval_s !== undefined) {
+          block.PATTERN_SCAN_MIN_INTERVAL_S = pattern_scan_min_interval_s;
+        }
 
         const config = { PATTERN_RECOGNITION: block };
 
-        // Inspect stored bot (when readable) to validate MT5 timeframe & warn about Crypto inactivity.
-        let bot: BotDetail | undefined;
+        // Inspect stored bot first (fail-closed if unreadable or on an unsupported exchange).
+        let bot: BotDetail;
         try {
           const data = await client.get<{ bot: BotDetail } | BotDetail>(`/bots/${bot_id}`);
           bot = "bot" in data ? data.bot : data;
         } catch (error) {
-          if (isUseFleetPlans(error)) return err(error);
+          if (isUseFleetPlans(error) || error instanceof SegnalsApiError) return err(error);
+          return err(
+            new Error(
+              `Nothing was written. Could not verify bot #${bot_id}'s exchange before configuring PATTERN_RECOGNITION ` +
+                `(${error instanceof Error ? error.message : String(error)}).`,
+            ),
+          );
         }
 
-        if (bot && bot.exchange.toLowerCase() === "mt5" && timeframe !== undefined) {
-          if (!MT5_EA_TIMEFRAMES.has(timeframe.toLowerCase())) {
+        const exchange = typeof bot?.exchange === "string" ? bot.exchange.trim().toLowerCase() : "";
+        if (!PATTERN_RECOGNITION_EXCHANGES.has(exchange)) {
+          return err(
+            new Error(
+              `Nothing was written. Bot #${bot_id} is on unsupported exchange '${bot?.exchange || "unknown"}'. ` +
+                "PATTERN_RECOGNITION is supported only on mt5, bybit, and phemex bots.",
+            ),
+          );
+        }
+
+        if (exchange === "mt5" && pattern_scan_min_interval_s !== undefined) {
+          return err(
+            new Error(
+              "Nothing was written. pattern_scan_min_interval_s (PATTERN_RECOGNITION.PATTERN_SCAN_MIN_INTERVAL_S) " +
+                "is a Crypto-only setting and is not valid on MT5 bots.",
+            ),
+          );
+        }
+
+        if (timeframe !== undefined) {
+          const normalizedTf = timeframe.trim().toLowerCase();
+          if (exchange === "mt5" && !MT5_EA_TIMEFRAMES.has(normalizedTf)) {
             return err(
               new Error(
                 `Nothing was written. '${timeframe}' is not a valid MT5 EA timeframe for PATTERN_RECOGNITION.TIMEFRAME. ` +
@@ -645,15 +710,17 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is ne
               ),
             );
           }
+          if ((exchange === "bybit" || exchange === "phemex") && !CRYPTO_PATTERN_TIMEFRAMES.has(normalizedTf)) {
+            return err(
+              new Error(
+                `Nothing was written. '${timeframe}' is not a valid Crypto timeframe for PATTERN_RECOGNITION.TIMEFRAME on ${exchange.toUpperCase()}. ` +
+                  "Use one of: 1/1m, 3/3m, 5/5m, 15/15m, 30/30m, 60/1h, 120/2h, 240/4h, 360/6h, 720/12h, 1440/d/1d, 10080/w/1w.",
+              ),
+            );
+          }
         }
 
         const warnings: string[] = [];
-        if (enabled && bot && bot.exchange.toLowerCase() !== "mt5") {
-          warnings.push(
-            `⚠️ Bot #${bot_id} is on ${bot.exchange.toUpperCase()}. Crypto PATTERN_RECOGNITION is currently inactive ` +
-              "in the live websocket scanner and produces 0 entries. Live chart-pattern trading runs on MT5 bots only.",
-          );
-        }
         if (enabled) {
           const storedPatterns = isSection(bot?.config?.PATTERN_RECOGNITION)
             ? bot.config.PATTERN_RECOGNITION.SELECTED_PATTERNS
@@ -671,10 +738,9 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is ne
           return ok({
             action: "set_pattern_recognition",
             preview:
-              `Will ${enabled ? "enable" : "disable"} PATTERN_RECOGNITION on bot #${bot_id}` +
-              (bot ? ` (${bot.exchange.toUpperCase()})` : "") +
+              `Will ${enabled ? "enable" : "disable"} PATTERN_RECOGNITION on bot #${bot_id} (${exchange.toUpperCase()})` +
               (selected_patterns ? ` with ${block.SELECTED_PATTERNS instanceof Array ? block.SELECTED_PATTERNS.length : 0} pattern(s)` : "") +
-              ". Note: SELECTION_MODE is unused by the MT5 engine and is not written.",
+              ". Note: SELECTION_MODE is unused by the engine and is not written.",
             written: config,
             warnings,
             instruction: "To proceed, call segnals_set_pattern_recognition again with confirm: true",
