@@ -2,7 +2,9 @@
  * Write/control tools for bots.
  *
  * Tools: segnals_create_bot ✋, segnals_update_bot ✋, segnals_start_bot ✋,
- *        segnals_stop_bot, segnals_restart_bot ✋, segnals_delete_bot ✋
+ *        segnals_stop_bot, segnals_restart_bot ✋, segnals_delete_bot ✋,
+ *        segnals_set_bot_capital ✋, segnals_set_pattern_recognition ✋,
+ *        segnals_set_news_trade ✋, segnals_set_news_filter
  *
  * Every ✋ tool uses the two-step confirmation pattern:
  *   1. Default call returns a preview of what will happen (no mutation)
@@ -13,9 +15,109 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SegnalsClient } from "../client.js";
 import type { BotDetail } from "../types.js";
+import { CAPITAL_CURRENCIES } from "./fleet-plans.js";
 import { ok, err, isUseFleetPlans } from "./helpers.js";
 import { SAFETY_DISCLAIMER } from "./meta.js";
+import { NEWS_IMPACTS } from "./news.js";
 import { mergeConfig, riskWarnings } from "./risk.js";
+
+/** `bots.id` is a Postgres integer. */
+const MOST_BOT_ID = 2 ** 31 - 1;
+/** `bots.declared_capital` is Numeric(18, 2). */
+const MOST_CAPITAL = 10 ** 15;
+
+/**
+ * The 14 hardened chart patterns read by PATTERN_RECOGNITION.SELECTED_PATTERNS
+ * (segnals-test `settings_catalog_annotations.json`).
+ * Bearish (7): rising_wedge .. sfp_high. Bullish (7): falling_wedge .. accumulation_range.
+ */
+export const CHART_PATTERNS = [
+  "rising_wedge",
+  "parabolic_blowoff",
+  "distribution_range",
+  "bear_flag",
+  "head_and_shoulders",
+  "ascending_channel",
+  "sfp_high",
+  "falling_wedge",
+  "inverse_head_and_shoulders",
+  "double_bottom",
+  "cup_and_handle",
+  "bull_flag",
+  "ascending_triangle",
+  "accumulation_range",
+] as const;
+
+/**
+ * Every timeframe spelling the MT5 EA's ExecuteHistory serves
+ * (segnals-test `app/services/bot_config_consistency.py`, `MT5_EA_TIMEFRAME_SPELLINGS`).
+ */
+export const MT5_EA_TIMEFRAMES = new Set([
+  "1", "m1", "1m",
+  "5", "m5", "5m",
+  "15", "m15", "15m",
+  "30", "m30", "30m",
+  "60", "h1", "1h",
+  "240", "h4", "4h",
+  "1440", "d1", "d", "1d",
+]);
+
+/**
+ * The 27 FX currency codes accepted by MT5 NEWS_FILTER.CURRENCIES and NEWS_TRADE.CURRENCIES
+ * (segnals-test `template_bots/mt5/mt5/news_filter.py`, `FX_CURRENCIES`).
+ */
+export const FX_CURRENCIES = [
+  "AUD", "BRL", "CAD", "CHF", "CNH", "CNY", "CZK", "DKK", "EUR",
+  "GBP", "HKD", "HUF", "ILS", "INR", "JPY", "KRW", "MXN", "NOK",
+  "NZD", "PLN", "RUB", "SEK", "SGD", "THB", "TRY", "USD", "ZAR",
+] as const;
+
+/**
+ * The 16 event types accepted by Bybit Demo NEWS_TRADE.EVENT_TYPES
+ * (12 AI reader event types + 4 venue announcement classes; `template_bots/crypto/core/news_trade.py`).
+ */
+export const CRYPTO_NEWS_EVENT_TYPES = [
+  "listing",
+  "delisting",
+  "hack_exploit",
+  "regulatory",
+  "macro",
+  "partnership",
+  "token_unlock",
+  "etf",
+  "maintenance",
+  "promotion",
+  "market_move",
+  "other",
+  "listing_spot",
+  "listing_perp",
+  "delisting_spot",
+  "delisting_perp",
+] as const;
+
+const NEWS_TRADE_DEMO_NOTICE =
+  "DEMO ONLY until live acceptance (SPEC 451 step 8): the backend refuses enabling NEWS_TRADE on real-money accounts, " +
+  "Phemex, or Bybit testnet/mainnet. Requires HEDGE_MODE enabled and martingale disabled (and NEWS_FILTER disabled on MT5).";
+
+function isSection(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isTruthyFlag(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") return ["true", "1", "t", "y", "yes"].includes(value.trim().toLowerCase());
+  if (typeof value === "number") return value !== 0;
+  return false;
+}
+
+function toFiniteNumber(value: unknown): number | undefined {
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
 
 export function registerWriteBotTools(server: McpServer, client: SegnalsClient): void {
   // ── segnals_create_bot ✋ ──
@@ -76,6 +178,7 @@ IMPORTANT: Never ask for or accept exchange API keys/secrets — users enter tho
 TWO-STEP CONFIRMATION: Call without confirm to preview changes and see risk warnings. Call with confirm: true to apply.
 The config is merged into the stored one, so send only the keys you change, nested as segnals_get_bot shows them, e.g. { TRADING_PARAMS: { LEVERAGE: 5 } }.
 The preview reads the bot (scope read:bots) to warn about the config it would hold after the update: martingale enabled, leverage above 10x, stop-loss missing or 0.
+For validated configuration of declared capital, MT5 chart-pattern trading (PATTERN_RECOGNITION), demo news trading (NEWS_TRADE), or MT5 news pause (NEWS_FILTER), prefer segnals_set_bot_capital, segnals_set_pattern_recognition, segnals_set_news_trade, and segnals_set_news_filter.
 IMPORTANT: Never include exchange API keys/secrets in the config — users enter those in the dashboard.`,
     {
       bot_id: z.number().int().positive().describe("Bot ID to update"),
@@ -322,6 +425,579 @@ WARNING: This action is PERMANENT and cannot be undone. The bot must be stopped 
           executed: true,
           bot_id,
           message: result.msg,
+        });
+      } catch (error) {
+        return err(error);
+      }
+    },
+  );
+
+  // ── segnals_set_bot_capital ✋ ──
+  server.tool(
+    "segnals_set_bot_capital",
+    `Declare the trading capital for a bot (PATCH /bots/<id>/capital). Requires scope: write:bots.
+
+TWO-STEP CONFIRMATION: Call without confirm (or confirm: false) to preview. Call with confirm: true to apply.
+Appends to the bot's capital history (preserving earlier ROI denominators), confirms capital for setup, and arms cycle profit/loss guards.
+The capital must be > 0 and at least the bot's 2x max-drawdown floor (required_minimum in USD; 1,000 USC = $10).
+Currency: USD or USC (for MT5 cent accounts) on MT5; USD, USDT, or USDC on Bybit/Phemex. Omit currency to inherit the bot's/account's currency (e.g. USC on a cent account).
+Master keys declare capital through segnals_plan_fleet (capital / capital_currency on create/update items); calling this tool with a master key returns use_fleet_plans.`,
+    {
+      bot_id: z.number().int().positive().max(MOST_BOT_ID).describe("Bot ID to declare capital for"),
+      capital: z
+        .number()
+        .finite()
+        .positive()
+        .max(MOST_CAPITAL)
+        .describe("Declared trading capital (> 0 and >= the bot's drawdown floor)"),
+      currency: z
+        .enum(CAPITAL_CURRENCIES)
+        .optional()
+        .describe(
+          "Currency code: USD or USC (MT5 cent accounts) on MT5; USD, USDT, or USDC on Bybit/Phemex. " +
+            "Omit to inherit the bot's/account's currency.",
+        ),
+      note: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .optional()
+        .describe("Optional note recorded in the bot's capital history (max 200 chars)"),
+      confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
+    },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    async ({ bot_id, capital, currency, note, confirm }) => {
+      try {
+        if (!confirm) {
+          let currentCapital: number | null | undefined;
+          let currentCurrency: string | null | undefined;
+          let saveCurrency: string | undefined;
+          let requiredMinimum: number | undefined;
+          const warnings: string[] = [];
+
+          try {
+            const info = await client.get<Record<string, unknown>>(`/bots/${bot_id}/capital`);
+            currentCapital = typeof info.capital === "number" ? info.capital : null;
+            currentCurrency = typeof info.currency === "string" ? info.currency : null;
+            saveCurrency = typeof info.save_currency === "string" ? info.save_currency : undefined;
+            requiredMinimum = typeof info.required_minimum === "number" ? info.required_minimum : undefined;
+            const effectiveCurrency = currency ?? saveCurrency ?? "USD";
+            const capitalUsd = effectiveCurrency === "USC" ? capital / 100 : capital;
+            if (requiredMinimum !== undefined && capitalUsd < requiredMinimum) {
+              warnings.push(
+                `⚠️ Proposed capital (${capital} ${effectiveCurrency} = $${capitalUsd.toFixed(2)} USD) is below the ` +
+                  `2x drawdown floor ($${requiredMinimum.toFixed(2)} USD). The API will refuse it.`,
+              );
+            }
+          } catch (error) {
+            if (isUseFleetPlans(error)) return err(error);
+          }
+
+          const effectiveCurrency = currency ?? saveCurrency;
+          return ok({
+            action: "set_bot_capital",
+            preview:
+              `Will declare trading capital of ${capital}` +
+              (effectiveCurrency ? ` ${effectiveCurrency}` : " (using bot/account default currency)") +
+              ` for bot #${bot_id}` +
+              (currentCapital !== undefined
+                ? ` (currently ${currentCapital === null ? "unset" : `${currentCapital}${currentCurrency ? ` ${currentCurrency}` : ""}`})`
+                : "") +
+              ". This appends to capital history and arms cycle profit/loss guards.",
+            bot_id,
+            capital,
+            ...(effectiveCurrency ? { currency: effectiveCurrency } : {}),
+            ...(note ? { note } : {}),
+            ...(requiredMinimum !== undefined ? { required_minimum_usd: requiredMinimum } : {}),
+            warnings,
+            instruction: "To proceed, call segnals_set_bot_capital again with confirm: true",
+          });
+        }
+
+        const body: Record<string, unknown> = { capital };
+        if (currency !== undefined) body.currency = currency;
+        if (note !== undefined) body.note = note;
+
+        const result = await client.patch<{
+          msg: string;
+          capital: number;
+          currency: string;
+          required_minimum: number;
+        }>(`/bots/${bot_id}/capital`, body);
+
+        return ok({
+          action: "set_bot_capital",
+          executed: true,
+          bot_id,
+          capital: result.capital,
+          currency: result.currency,
+          required_minimum: result.required_minimum,
+          message: result.msg,
+        });
+      } catch (error) {
+        return err(error);
+      }
+    },
+  );
+
+  // ── segnals_set_pattern_recognition ✋ ──
+  server.tool(
+    "segnals_set_pattern_recognition",
+    `Configure chart-pattern entry selection (PATTERN_RECOGNITION) on a bot. Requires scope: write:bots.
+
+TWO-STEP CONFIRMATION: Call without confirm (or confirm: false) to preview. Call with confirm: true to apply.
+LIVE EXECUTION NOTE: PATTERN_RECOGNITION executes end-to-end on MT5 bots ONLY right now. On Crypto bots (Bybit/Phemex), the live websocket scanner currently skips PATTERN_RECOGNITION (0 entries) — do NOT advise enabling it on Crypto bots yet.
+Hardened 14 patterns (selected_patterns):
+- Bearish (7): rising_wedge, parabolic_blowoff, distribution_range, bear_flag, head_and_shoulders, ascending_channel, sfp_high
+- Bullish (7): falling_wedge, inverse_head_and_shoulders, double_bottom, cup_and_handle, bull_flag, ascending_triangle, accumulation_range
+Writes only the 7 engine-read keys: ENABLED, SELECTED_PATTERNS, MINIMUM_CONFIDENCE, TIMEFRAME, LOOKBACK_PERIODS, PATTERN_RECENCY_CANDLES, LOOKBACK_HOURS.
+NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by the MT5 engine and is never written by this tool.`,
+    {
+      bot_id: z.number().int().positive().max(MOST_BOT_ID).describe("Bot ID to configure"),
+      enabled: z
+        .boolean()
+        .describe("Enable or disable PATTERN_RECOGNITION (when on with selected_patterns, replaces price-change scan on MT5)"),
+      selected_patterns: z
+        .array(z.enum(CHART_PATTERNS))
+        .min(1)
+        .optional()
+        .describe("One or more of the 14 hardened chart patterns to scan for (PATTERN_RECOGNITION.SELECTED_PATTERNS)"),
+      minimum_confidence: z
+        .number()
+        .finite()
+        .min(0)
+        .max(100)
+        .optional()
+        .describe("Minimum detector confidence in percent, 0–100 (default 70; PATTERN_RECOGNITION.MINIMUM_CONFIDENCE)"),
+      timeframe: z
+        .string()
+        .trim()
+        .min(1)
+        .max(16)
+        .optional()
+        .describe(
+          "Candle timeframe (PATTERN_RECOGNITION.TIMEFRAME). MT5 EA spellings: 1/m1/1m, 5/m5/5m, 15/m15/15m, 30/m30/30m, 60/h1/1h, 240/h4/4h, 1440/d1/d/1d.",
+        ),
+      lookback_periods: z
+        .number()
+        .int()
+        .min(1)
+        .max(500)
+        .optional()
+        .describe("Candles the pattern detector looks back over (default 50; PATTERN_RECOGNITION.LOOKBACK_PERIODS)"),
+      pattern_recency_candles: z
+        .number()
+        .int()
+        .min(1)
+        .max(100)
+        .optional()
+        .describe("Pattern counts only if completed within this many latest candles (default 2; PATTERN_RECOGNITION.PATTERN_RECENCY_CANDLES)"),
+      lookback_hours: z
+        .number()
+        .finite()
+        .positive()
+        .max(720)
+        .optional()
+        .describe("Hours of history the pattern scan reads (default 8; PATTERN_RECOGNITION.LOOKBACK_HOURS)"),
+      confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
+    },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    async ({
+      bot_id,
+      enabled,
+      selected_patterns,
+      minimum_confidence,
+      timeframe,
+      lookback_periods,
+      pattern_recency_candles,
+      lookback_hours,
+      confirm,
+    }) => {
+      try {
+        const block: Record<string, unknown> = { ENABLED: enabled };
+        if (selected_patterns !== undefined) {
+          block.SELECTED_PATTERNS = [...new Set(selected_patterns)];
+        }
+        if (minimum_confidence !== undefined) block.MINIMUM_CONFIDENCE = minimum_confidence;
+        if (timeframe !== undefined) block.TIMEFRAME = timeframe;
+        if (lookback_periods !== undefined) block.LOOKBACK_PERIODS = lookback_periods;
+        if (pattern_recency_candles !== undefined) block.PATTERN_RECENCY_CANDLES = pattern_recency_candles;
+        if (lookback_hours !== undefined) block.LOOKBACK_HOURS = lookback_hours;
+
+        const config = { PATTERN_RECOGNITION: block };
+
+        // Inspect stored bot (when readable) to validate MT5 timeframe & warn about Crypto inactivity.
+        let bot: BotDetail | undefined;
+        try {
+          const data = await client.get<{ bot: BotDetail } | BotDetail>(`/bots/${bot_id}`);
+          bot = "bot" in data ? data.bot : data;
+        } catch (error) {
+          if (isUseFleetPlans(error)) return err(error);
+        }
+
+        if (bot && bot.exchange.toLowerCase() === "mt5" && timeframe !== undefined) {
+          if (!MT5_EA_TIMEFRAMES.has(timeframe.toLowerCase())) {
+            return err(
+              new Error(
+                `Nothing was written. '${timeframe}' is not a valid MT5 EA timeframe for PATTERN_RECOGNITION.TIMEFRAME. ` +
+                  "Use one of: 1m/m1/1, 5m/m5/5, 15m/m15/15, 30m/m30/30, 1h/h1/60, 4h/h4/240, 1d/d1/d/1440.",
+              ),
+            );
+          }
+        }
+
+        const warnings: string[] = [];
+        if (enabled && bot && bot.exchange.toLowerCase() !== "mt5") {
+          warnings.push(
+            `⚠️ Bot #${bot_id} is on ${bot.exchange.toUpperCase()}. Crypto PATTERN_RECOGNITION is currently inactive ` +
+              "in the live websocket scanner and produces 0 entries. Live chart-pattern trading runs on MT5 bots only.",
+          );
+        }
+        if (enabled) {
+          const storedPatterns = isSection(bot?.config?.PATTERN_RECOGNITION)
+            ? bot.config.PATTERN_RECOGNITION.SELECTED_PATTERNS
+            : undefined;
+          const hasStored = Array.isArray(storedPatterns) && storedPatterns.length > 0;
+          if (selected_patterns === undefined && !hasStored) {
+            warnings.push(
+              "⚠️ No selected_patterns supplied (and none detected in stored config): the engine scans no patterns " +
+                "until at least one pattern is selected in PATTERN_RECOGNITION.SELECTED_PATTERNS.",
+            );
+          }
+        }
+
+        if (!confirm) {
+          return ok({
+            action: "set_pattern_recognition",
+            preview:
+              `Will ${enabled ? "enable" : "disable"} PATTERN_RECOGNITION on bot #${bot_id}` +
+              (bot ? ` (${bot.exchange.toUpperCase()})` : "") +
+              (selected_patterns ? ` with ${block.SELECTED_PATTERNS instanceof Array ? block.SELECTED_PATTERNS.length : 0} pattern(s)` : "") +
+              ". Note: SELECTION_MODE is unused by the MT5 engine and is not written.",
+            written: config,
+            warnings,
+            instruction: "To proceed, call segnals_set_pattern_recognition again with confirm: true",
+          });
+        }
+
+        const result = await client.put<{ msg: string; warning?: string }>(`/bots/${bot_id}`, {
+          config,
+          client: "mcp",
+        });
+
+        return ok({
+          action: "set_pattern_recognition",
+          executed: true,
+          bot_id,
+          written: config,
+          warnings,
+          message: result.msg,
+          ...(result.warning ? { warning: result.warning } : {}),
+          note: "If the bot is running, restart it to be sure the pattern configuration is applied.",
+        });
+      } catch (error) {
+        return err(error);
+      }
+    },
+  );
+
+  // ── segnals_set_news_trade ✋ ──
+  server.tool(
+    "segnals_set_news_trade",
+    `Configure news trading (NEWS_TRADE) on a DEMO MT5 or Bybit Demo bot. Requires scope: write:bots.
+
+TWO-STEP CONFIRMATION: Call without confirm (or confirm: false) to preview. Call with confirm: true to apply.
+DEMO-ONLY SAFETY RULE: News trading is restricted to DEMO accounts only until live acceptance (SPEC 451 step 8). The backend refuses enabling NEWS_TRADE on real-money accounts, Phemex, or Bybit testnet/mainnet.
+PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGALE.ENABLED and HEDGE_MARTINGALE_ENABLED) must be off, and on MT5 the news pause (NEWS_FILTER) must be off. While NEWS_TRADE is enabled, the bot opens news hedge-pair entries ONLY.
+- engine="mt5" (ForexFactory economic calendar): accepts impact (high/medium/low/holiday), currencies (up to 20 FX codes; [] = from symbol), entry_delay_seconds (0–300, default 0), entry_window_seconds (15–600, default 120), max_spread_pct (0.001–2.0, default 0.10), time_exit_minutes (1–240, default 30).
+- engine="bybit" (Bybit Demo crypto news intake): accepts event_types (12 AI types + 4 venue listing/delisting classes), max_age_seconds (30–900, default 180), time_exit_minutes (1–240, default 60), min_confidence (0–1, default 0.7).`,
+    {
+      bot_id: z.number().int().positive().max(MOST_BOT_ID).describe("Bot ID to configure"),
+      engine: z
+        .enum(["mt5", "bybit"])
+        .describe('Engine for NEWS_TRADE: "mt5" (MT5 Demo) or "bybit" (Bybit Demo; Phemex has no demo)'),
+      enabled: z
+        .boolean()
+        .describe("Enable or disable NEWS_TRADE.ENABLED (Demo accounts only until live acceptance)"),
+      // MT5-only fields
+      impact: z
+        .array(z.enum(NEWS_IMPACTS))
+        .min(1)
+        .optional()
+        .describe('MT5 only: event impacts that trigger entry ("high", "medium", "low", "holiday"; default ["high"])'),
+      currencies: z
+        .array(z.enum(FX_CURRENCIES))
+        .max(20)
+        .optional()
+        .describe("MT5 only: up to 20 FX currency codes whose events trigger; pass [] to derive from each traded symbol"),
+      entry_delay_seconds: z
+        .number()
+        .int()
+        .min(0)
+        .max(300)
+        .optional()
+        .describe("MT5 only: seconds after release before entry window opens (0–300, default 0)"),
+      entry_window_seconds: z
+        .number()
+        .int()
+        .min(15)
+        .max(600)
+        .optional()
+        .describe("MT5 only: seconds the entry window stays open (15–600, default 120)"),
+      max_spread_pct: z
+        .number()
+        .finite()
+        .min(0.001)
+        .max(2.0)
+        .optional()
+        .describe("MT5 only: widest spread in percent of price at which a news entry is sent (0.001–2.0, default 0.10)"),
+      // Bybit-only fields
+      event_types: z
+        .array(z.enum(CRYPTO_NEWS_EVENT_TYPES))
+        .min(1)
+        .optional()
+        .describe("Bybit only: labelled event types that trigger an entry (12 AI types + 4 venue listing/delisting classes)"),
+      max_age_seconds: z
+        .number()
+        .int()
+        .min(30)
+        .max(900)
+        .optional()
+        .describe("Bybit only: oldest an event may be in seconds since publication (30–900, default 180)"),
+      min_confidence: z
+        .number()
+        .finite()
+        .min(0)
+        .max(1)
+        .optional()
+        .describe("Bybit only: minimum AI label confidence 0–1 (default 0.7)"),
+      // Shared
+      time_exit_minutes: z
+        .number()
+        .int()
+        .min(1)
+        .max(240)
+        .optional()
+        .describe("Minutes after entry to close open news positions (1–240; default 30 on MT5, 60 on Bybit)"),
+      confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
+    },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    async ({
+      bot_id,
+      engine,
+      enabled,
+      impact,
+      currencies,
+      entry_delay_seconds,
+      entry_window_seconds,
+      max_spread_pct,
+      event_types,
+      max_age_seconds,
+      min_confidence,
+      time_exit_minutes,
+      confirm,
+    }) => {
+      try {
+        // Refuse cross-engine fields before calling the API.
+        const mt5OnlyProvided = [
+          impact !== undefined ? "impact" : null,
+          currencies !== undefined ? "currencies" : null,
+          entry_delay_seconds !== undefined ? "entry_delay_seconds" : null,
+          entry_window_seconds !== undefined ? "entry_window_seconds" : null,
+          max_spread_pct !== undefined ? "max_spread_pct" : null,
+        ].filter((k): k is string => k !== null);
+        const bybitOnlyProvided = [
+          event_types !== undefined ? "event_types" : null,
+          max_age_seconds !== undefined ? "max_age_seconds" : null,
+          min_confidence !== undefined ? "min_confidence" : null,
+        ].filter((k): k is string => k !== null);
+
+        if (engine === "mt5" && bybitOnlyProvided.length > 0) {
+          return err(
+            new Error(
+              `Nothing was written. ${bybitOnlyProvided.join(", ")} are Bybit NEWS_TRADE settings and are not valid for engine="mt5".`,
+            ),
+          );
+        }
+        if (engine === "bybit" && mt5OnlyProvided.length > 0) {
+          return err(
+            new Error(
+              `Nothing was written. ${mt5OnlyProvided.join(", ")} are MT5 NEWS_TRADE settings and are not valid for engine="bybit".`,
+            ),
+          );
+        }
+
+        const block: Record<string, unknown> = { ENABLED: enabled };
+        if (engine === "mt5") {
+          if (impact !== undefined) block.IMPACT = [...new Set(impact)];
+          if (currencies !== undefined) block.CURRENCIES = [...new Set(currencies)];
+          if (entry_delay_seconds !== undefined) block.ENTRY_DELAY_SECONDS = entry_delay_seconds;
+          if (entry_window_seconds !== undefined) block.ENTRY_WINDOW_SECONDS = entry_window_seconds;
+          if (max_spread_pct !== undefined) block.MAX_SPREAD_PCT = max_spread_pct;
+          if (time_exit_minutes !== undefined) block.TIME_EXIT_MINUTES = time_exit_minutes;
+        } else {
+          if (event_types !== undefined) block.EVENT_TYPES = [...new Set(event_types)];
+          if (max_age_seconds !== undefined) block.MAX_AGE_SECONDS = max_age_seconds;
+          if (min_confidence !== undefined) block.MIN_CONFIDENCE = min_confidence;
+          if (time_exit_minutes !== undefined) block.TIME_EXIT_MINUTES = time_exit_minutes;
+        }
+
+        const config = { NEWS_TRADE: block };
+
+        if (!confirm) {
+          const warnings: string[] = [];
+          if (enabled) {
+            warnings.push(`⚠️ ${NEWS_TRADE_DEMO_NOTICE}`);
+          }
+
+          let bot: BotDetail | undefined;
+          try {
+            const data = await client.get<{ bot: BotDetail } | BotDetail>(`/bots/${bot_id}`);
+            bot = "bot" in data ? data.bot : data;
+          } catch (error) {
+            if (isUseFleetPlans(error)) return err(error);
+          }
+
+          if (bot && enabled) {
+            const storedExchange = bot.exchange.toLowerCase();
+            if (storedExchange !== engine) {
+              warnings.push(
+                `⚠️ Bot #${bot_id} is on ${storedExchange.toUpperCase()}, not ${engine.toUpperCase()}. ` +
+                  "Pass the matching engine (note: Phemex does not support NEWS_TRADE).",
+              );
+            }
+            const storedCfg = bot.config || {};
+            if (!isTruthyFlag(storedCfg.HEDGE_MODE)) {
+              warnings.push(
+                "⚠️ HEDGE_MODE is off on this bot. The backend will refuse enabling NEWS_TRADE until HEDGE_MODE is enabled.",
+              );
+            }
+            const martingaleOn =
+              (isSection(storedCfg.MARTINGALE) && isTruthyFlag(storedCfg.MARTINGALE.ENABLED)) ||
+              isTruthyFlag(storedCfg.HEDGE_MARTINGALE_ENABLED);
+            if (martingaleOn) {
+              warnings.push(
+                "⚠️ Martingale is enabled on this bot. The backend refuses enabling NEWS_TRADE while MARTINGALE.ENABLED or HEDGE_MARTINGALE_ENABLED is on.",
+              );
+            }
+            if (engine === "mt5") {
+              if (isSection(storedCfg.NEWS_FILTER) && isTruthyFlag(storedCfg.NEWS_FILTER.ENABLED)) {
+                warnings.push(
+                  "⚠️ NEWS_FILTER (news pause) is enabled on this bot. The backend refuses enabling MT5 NEWS_TRADE while NEWS_FILTER is on.",
+                );
+              }
+              const hedgeSl = toFiniteNumber(storedCfg.HEDGE_SL_PCT);
+              if (hedgeSl !== undefined && hedgeSl < 0.25) {
+                warnings.push(
+                  `⚠️ HEDGE_SL_PCT is ${hedgeSl}% (< 0.25%): tight stops around news releases can experience slippage beyond planned risk.`,
+                );
+              }
+            } else {
+              const network = typeof storedCfg.NETWORK === "string" ? storedCfg.NETWORK : "";
+              if (network.toLowerCase() !== "demo") {
+                warnings.push(
+                  `⚠️ Bot NETWORK is '${network || "(unset/mainnet)"}'. Bybit NEWS_TRADE works on NETWORK='demo' only; the backend will refuse non-demo accounts.`,
+                );
+              }
+            }
+          }
+
+          return ok({
+            action: "set_news_trade",
+            preview:
+              `Will ${enabled ? "enable" : "disable"} ${engine.toUpperCase()} NEWS_TRADE on bot #${bot_id}. ` +
+              (enabled ? "While enabled, the bot opens news hedge-pair entries only." : ""),
+            written: config,
+            warnings,
+            disclaimer: SAFETY_DISCLAIMER,
+            instruction: "To proceed, call segnals_set_news_trade again with confirm: true",
+          });
+        }
+
+        const result = await client.put<{ msg: string; warning?: string }>(`/bots/${bot_id}`, {
+          config,
+          client: "mcp",
+        });
+
+        return ok({
+          action: "set_news_trade",
+          executed: true,
+          bot_id,
+          engine,
+          written: config,
+          message: result.msg,
+          ...(result.warning ? { warning: result.warning } : {}),
+          disclaimer: SAFETY_DISCLAIMER,
+          note: "If the bot is running, restart it to be sure the news-trade configuration is applied.",
+        });
+      } catch (error) {
+        return err(error);
+      }
+    },
+  );
+
+  // ── segnals_set_news_filter (no confirmation — risk-reducing MT5 news pause) ──
+  server.tool(
+    "segnals_set_news_filter",
+    `Configure the MT5 economic-calendar news pause (NEWS_FILTER) on a bot. Requires scope: write:bots.
+
+No confirmation required: pausing fresh entries around scheduled economic-calendar releases only reduces entry exposure; open positions, stops, trailing, break-even, and protections continue normally.
+MT5 ONLY: Crypto engines (Bybit/Phemex) do not read NEWS_FILTER and trade through news (the backend emits a warning if enabled on a non-MT5 bot).
+Cannot be enabled on the same MT5 bot as NEWS_TRADE.ENABLED (contradictory).
+Writes NEWS_FILTER.{ENABLED, IMPACT, MINUTES_BEFORE, MINUTES_AFTER, CURRENCIES}.`,
+    {
+      bot_id: z.number().int().positive().max(MOST_BOT_ID).describe("MT5 Bot ID to configure"),
+      enabled: z.boolean().describe("Switch the MT5 news pause on or off (NEWS_FILTER.ENABLED)"),
+      impact: z
+        .array(z.enum(NEWS_IMPACTS))
+        .min(1)
+        .optional()
+        .describe('Event impacts that pause entries: "high", "medium", "low", "holiday" (default ["high"])'),
+      minutes_before: z
+        .number()
+        .int()
+        .min(0)
+        .max(120)
+        .optional()
+        .describe("Minutes before an event the pause starts (0–120, default 15)"),
+      minutes_after: z
+        .number()
+        .int()
+        .min(0)
+        .max(120)
+        .optional()
+        .describe("Minutes after an event the pause lasts (0–120, default 15)"),
+      currencies: z
+        .array(z.enum(FX_CURRENCIES))
+        .max(20)
+        .optional()
+        .describe("Up to 20 FX currency codes whose events pause entries; pass [] to derive from each traded symbol"),
+    },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    async ({ bot_id, enabled, impact, minutes_before, minutes_after, currencies }) => {
+      try {
+        const block: Record<string, unknown> = { ENABLED: enabled };
+        if (impact !== undefined) block.IMPACT = [...new Set(impact)];
+        if (minutes_before !== undefined) block.MINUTES_BEFORE = minutes_before;
+        if (minutes_after !== undefined) block.MINUTES_AFTER = minutes_after;
+        if (currencies !== undefined) block.CURRENCIES = [...new Set(currencies)];
+
+        const config = { NEWS_FILTER: block };
+
+        const result = await client.put<{ msg: string; warning?: string }>(`/bots/${bot_id}`, {
+          config,
+          client: "mcp",
+        });
+
+        return ok({
+          action: "set_news_filter",
+          executed: true,
+          bot_id,
+          written: config,
+          message: result.msg,
+          ...(result.warning ? { warning: result.warning } : {}),
+          note: "If the bot is running, restart it to be sure the news-pause settings are applied.",
         });
       } catch (error) {
         return err(error);

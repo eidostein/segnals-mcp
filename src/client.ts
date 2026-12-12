@@ -23,7 +23,7 @@ import {
 } from "./errors.js";
 
 export interface RequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: Record<string, unknown>;
   params?: Record<string, string | number | boolean | undefined>;
   /**
@@ -175,6 +175,16 @@ export class SegnalsClient {
     body?: Record<string, unknown>,
   ): Promise<T> {
     return this.request<T>(path, { method: "PUT", body });
+  }
+
+  /**
+   * Convenience method for PATCH requests.
+   */
+  async patch<T = unknown>(
+    path: string,
+    body?: Record<string, unknown>,
+  ): Promise<T> {
+    return this.request<T>(path, { method: "PATCH", body });
   }
 
   /**

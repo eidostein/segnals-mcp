@@ -19,7 +19,9 @@ function createMockClient(): SegnalsClient {
 function extractToolHandlers(client: SegnalsClient) {
   const handlers: Record<string, (...args: any[]) => any> = {};
   const mockServer = {
-    tool: (name: string, _desc: string, _schema: any, handler: any) => {
+    tool: (...args: any[]) => {
+      const name = args[0] as string;
+      const handler = args[args.length - 1] as (...a: any[]) => any;
       handlers[name] = handler;
     },
   } as unknown as McpServer;
@@ -96,6 +98,58 @@ describe("Bots tools", () => {
       expect(data.id).toBe(42);
       expect(data.config.leverage).toBe(5);
       expect(mockFetch.mock.calls[0][0]).toContain("/bots/42");
+    });
+
+    it("passes through declared_capital, declared_capital_currency, and capital_confirmed when present", async () => {
+      const mockFetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            bot: {
+              id: 42,
+              name: "My Bot",
+              exchange: "mt5",
+              status: "stopped",
+              declared_capital: 2500,
+              declared_capital_currency: "USD",
+              capital_confirmed: true,
+              config: {},
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+      vi.stubGlobal("fetch", mockFetch);
+
+      const result = await handlers.segnals_get_bot({ bot_id: 42 });
+      const data = JSON.parse(result.content[0].text);
+
+      expect(data.declared_capital).toBe(2500);
+      expect(data.declared_capital_currency).toBe("USD");
+      expect(data.capital_confirmed).toBe(true);
+    });
+  });
+
+  describe("segnals_get_bot_capital", () => {
+    it("calls GET /bots/<id>/capital and returns capital, floor, and currency options", async () => {
+      const payload = {
+        bot_id: 42,
+        capital: 1000,
+        currency: "USC",
+        save_currency: "USC",
+        currencies: ["USD", "USC"],
+        max_drawdown: 12.5,
+        required_minimum: 25,
+        segments: [],
+        works_with: null,
+      };
+      const mockFetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 }));
+      vi.stubGlobal("fetch", mockFetch);
+
+      const result = await handlers.segnals_get_bot_capital({ bot_id: 42 });
+      const data = JSON.parse(result.content[0].text);
+
+      expect(data).toEqual(payload);
+      expect(mockFetch.mock.calls[0][0]).toBe("https://api.test.segnals.com/bots/42/capital");
     });
   });
 

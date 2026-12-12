@@ -5,7 +5,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SegnalsClient } from "../../src/client.js";
-import { registerWriteBotTools } from "../../src/tools/write-bots.js";
+import { ForbiddenError } from "../../src/errors.js";
+import {
+  CHART_PATTERNS,
+  CRYPTO_NEWS_EVENT_TYPES,
+  FX_CURRENCIES,
+  registerWriteBotTools,
+} from "../../src/tools/write-bots.js";
 
 // Every API call in this file is a spy on the client; a call that reaches fetch is a bug.
 beforeEach(() => {
@@ -285,5 +291,394 @@ describe("segnals_delete_bot", () => {
     const data = JSON.parse(result.content[0].text);
     expect(data.executed).toBe(true);
     expect(client.del).toHaveBeenCalledWith("/bots/10");
+  });
+});
+
+function getHandler(handlers: Map<string, (args: any) => Promise<any>>, name: string) {
+  const handler = handlers.get(name);
+  if (!handler) throw new Error(`Tool not registered: ${name}`);
+  return handler;
+}
+
+describe("segnals_set_bot_capital", () => {
+  it("previews without mutation and warns when proposed USC capital is below USD drawdown floor", async () => {
+    const { handlers, client } = createTestHarness();
+    const patchSpy = vi.spyOn(client, "patch");
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot_id: 42,
+      capital: null,
+      currency: null,
+      save_currency: "USC",
+      required_minimum: 50,
+    });
+
+    const handler = getHandler(handlers, "segnals_set_bot_capital");
+    // 2000 USC = $20 USD < $50 USD required_minimum
+    const result = await handler({ bot_id: 42, capital: 2000, currency: "USC", confirm: false });
+
+    expect(patchSpy).not.toHaveBeenCalled();
+    const data = JSON.parse(result.content[0].text);
+    expect(data.action).toBe("set_bot_capital");
+    expect(data.currency).toBe("USC");
+    expect(data.required_minimum_usd).toBe(50);
+    expect(data.warnings.some((w: string) => w.includes("2x drawdown floor"))).toBe(true);
+    expect(data.instruction).toContain("confirm: true");
+  });
+
+  it("propagates use_fleet_plans error on preview for master keys", async () => {
+    const { handlers, client } = createTestHarness();
+    const err = new ForbiddenError("Use fleet plans");
+    err.apiError = "use_fleet_plans";
+    vi.spyOn(client, "get").mockRejectedValue(err);
+
+    const handler = getHandler(handlers, "segnals_set_bot_capital");
+    const result = await handler({ bot_id: 42, capital: 1000, confirm: false });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("segnals_plan_fleet");
+  });
+
+  it("calls PATCH /bots/<id>/capital when confirm=true", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "patch").mockResolvedValue({
+      msg: "Capital updated",
+      capital: 1500,
+      currency: "USD",
+      required_minimum: 100,
+    });
+
+    const handler = getHandler(handlers, "segnals_set_bot_capital");
+    const result = await handler({
+      bot_id: 42,
+      capital: 1500,
+      currency: "USD",
+      note: "Initial allocation",
+      confirm: true,
+    });
+
+    const data = JSON.parse(result.content[0].text);
+    expect(data.executed).toBe(true);
+    expect(data.capital).toBe(1500);
+    expect(data.currency).toBe("USD");
+    expect(client.patch).toHaveBeenCalledWith("/bots/42/capital", {
+      capital: 1500,
+      currency: "USD",
+      note: "Initial allocation",
+    });
+  });
+
+  it("omits currency on PATCH when caller lets the backend inherit the bot/account currency", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "patch").mockResolvedValue({
+      msg: "Capital updated",
+      capital: 1000,
+      currency: "USC",
+      required_minimum: 0,
+    });
+
+    const handler = getHandler(handlers, "segnals_set_bot_capital");
+    const result = await handler({ bot_id: 42, capital: 1000, confirm: true });
+
+    const data = JSON.parse(result.content[0].text);
+    expect(data.executed).toBe(true);
+    expect(data.currency).toBe("USC");
+    expect(client.patch).toHaveBeenCalledWith("/bots/42/capital", { capital: 1000 });
+  });
+});
+
+describe("segnals_set_pattern_recognition", () => {
+  it("exposes the exact 14 hardened chart patterns", () => {
+    expect(CHART_PATTERNS).toHaveLength(14);
+    expect(CHART_PATTERNS).toContain("bull_flag");
+    expect(CHART_PATTERNS).toContain("sfp_high");
+    expect(CHART_PATTERNS).toContain("accumulation_range");
+  });
+
+  it("previews MT5 pattern config cleanly and never writes SELECTION_MODE", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 12, name: "FX Bot", exchange: "mt5", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    const result = await handler({
+      bot_id: 12,
+      enabled: true,
+      selected_patterns: ["bull_flag", "double_bottom", "bull_flag"],
+      minimum_confidence: 75,
+      timeframe: "1h",
+      lookback_periods: 60,
+      pattern_recency_candles: 3,
+      lookback_hours: 12,
+      confirm: false,
+    });
+
+    expect(putSpy).not.toHaveBeenCalled();
+    const data = JSON.parse(result.content[0].text);
+    expect(data.action).toBe("set_pattern_recognition");
+    expect(data.warnings).toEqual([]);
+    expect(data.written).toEqual({
+      PATTERN_RECOGNITION: {
+        ENABLED: true,
+        SELECTED_PATTERNS: ["bull_flag", "double_bottom"],
+        MINIMUM_CONFIDENCE: 75,
+        TIMEFRAME: "1h",
+        LOOKBACK_PERIODS: 60,
+        PATTERN_RECENCY_CANDLES: 3,
+        LOOKBACK_HOURS: 12,
+      },
+    });
+    expect(data.written.PATTERN_RECOGNITION.SELECTION_MODE).toBeUndefined();
+  });
+
+  it("warns when enabling PATTERN_RECOGNITION without any selected_patterns", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 12, name: "FX Bot", exchange: "mt5", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    const result = await handler({ bot_id: 12, enabled: true, confirm: false });
+
+    const data = JSON.parse(result.content[0].text);
+    expect(data.warnings.some((w: string) => w.includes("No selected_patterns"))).toBe(true);
+  });
+
+  it("refuses invalid MT5 EA timeframe before writing", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 12, name: "FX Bot", exchange: "mt5", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    const result = await handler({
+      bot_id: 12,
+      enabled: true,
+      selected_patterns: ["bull_flag"],
+      timeframe: "2h",
+      confirm: true,
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("not a valid MT5 EA timeframe");
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+
+  it("warns honestly when enabling PATTERN_RECOGNITION on a Crypto bot", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 20, name: "Bybit Bot", exchange: "bybit", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    const result = await handler({
+      bot_id: 20,
+      enabled: true,
+      selected_patterns: ["bull_flag"],
+      confirm: false,
+    });
+
+    const data = JSON.parse(result.content[0].text);
+    expect(data.warnings.some((w: string) => w.includes("inactive in the live websocket scanner"))).toBe(true);
+  });
+
+  it("writes PATTERN_RECOGNITION via PUT /bots/<id> when confirm=true", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 12, name: "FX Bot", exchange: "mt5", status: "stopped", config: {} },
+    });
+    vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
+
+    const handler = getHandler(handlers, "segnals_set_pattern_recognition");
+    const result = await handler({
+      bot_id: 12,
+      enabled: true,
+      selected_patterns: ["rising_wedge"],
+      timeframe: "H1",
+      confirm: true,
+    });
+
+    const data = JSON.parse(result.content[0].text);
+    expect(data.executed).toBe(true);
+    expect(client.put).toHaveBeenCalledWith("/bots/12", {
+      config: {
+        PATTERN_RECOGNITION: {
+          ENABLED: true,
+          SELECTED_PATTERNS: ["rising_wedge"],
+          TIMEFRAME: "H1",
+        },
+      },
+      client: "mcp",
+    });
+  });
+});
+
+describe("segnals_set_news_trade", () => {
+  it("matches backend currency and crypto event-type sets", () => {
+    expect(FX_CURRENCIES).toHaveLength(27);
+    expect(CRYPTO_NEWS_EVENT_TYPES).toHaveLength(16);
+  });
+
+  it("refuses cross-engine parameters before calling the API", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+
+    const handler = getHandler(handlers, "segnals_set_news_trade");
+    const badMt5 = await handler({
+      bot_id: 12,
+      engine: "mt5",
+      enabled: true,
+      event_types: ["listing"],
+      confirm: true,
+    });
+    const badBybit = await handler({
+      bot_id: 20,
+      engine: "bybit",
+      enabled: true,
+      impact: ["high"],
+      confirm: true,
+    });
+
+    expect(badMt5.isError).toBe(true);
+    expect(badMt5.content[0].text).toContain("event_types");
+    expect(badBybit.isError).toBe(true);
+    expect(badBybit.content[0].text).toContain("impact");
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+
+  it("surfaces demo-only notice and MT5 conflict warnings in preview", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: {
+        id: 12,
+        name: "FX Bot",
+        exchange: "mt5",
+        status: "stopped",
+        config: {
+          HEDGE_MODE: false,
+          MARTINGALE: { ENABLED: true },
+          NEWS_FILTER: { ENABLED: true },
+          HEDGE_SL_PCT: 0.1,
+        },
+      },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_news_trade");
+    const result = await handler({
+      bot_id: 12,
+      engine: "mt5",
+      enabled: true,
+      impact: ["high", "medium"],
+      currencies: ["USD", "EUR"],
+      entry_delay_seconds: 5,
+      entry_window_seconds: 120,
+      max_spread_pct: 0.15,
+      time_exit_minutes: 30,
+      confirm: false,
+    });
+
+    expect(putSpy).not.toHaveBeenCalled();
+    const data = JSON.parse(result.content[0].text);
+    expect(data.warnings.some((w: string) => w.includes("DEMO ONLY"))).toBe(true);
+    expect(data.warnings.some((w: string) => w.includes("HEDGE_MODE"))).toBe(true);
+    expect(data.warnings.some((w: string) => w.includes("Martingale"))).toBe(true);
+    expect(data.warnings.some((w: string) => w.includes("NEWS_FILTER"))).toBe(true);
+    expect(data.warnings.some((w: string) => w.includes("HEDGE_SL_PCT"))).toBe(true);
+  });
+
+  it("warns in preview when Bybit bot is not on NETWORK='demo'", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: {
+        id: 25,
+        name: "Bybit Mainnet",
+        exchange: "bybit",
+        status: "stopped",
+        config: { HEDGE_MODE: true, NETWORK: "mainnet" },
+      },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_news_trade");
+    const result = await handler({
+      bot_id: 25,
+      engine: "bybit",
+      enabled: true,
+      event_types: ["listing"],
+      confirm: false,
+    });
+
+    const data = JSON.parse(result.content[0].text);
+    expect(data.warnings.some((w: string) => w.includes("NETWORK='demo' only"))).toBe(true);
+  });
+
+  it("writes Bybit Demo NEWS_TRADE via PUT /bots/<id> when confirm=true", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
+
+    const handler = getHandler(handlers, "segnals_set_news_trade");
+    const result = await handler({
+      bot_id: 25,
+      engine: "bybit",
+      enabled: true,
+      event_types: ["listing", "listing_perp", "hack_exploit"],
+      max_age_seconds: 180,
+      time_exit_minutes: 60,
+      min_confidence: 0.75,
+      confirm: true,
+    });
+
+    const data = JSON.parse(result.content[0].text);
+    expect(data.executed).toBe(true);
+    expect(client.put).toHaveBeenCalledWith("/bots/25", {
+      config: {
+        NEWS_TRADE: {
+          ENABLED: true,
+          EVENT_TYPES: ["listing", "listing_perp", "hack_exploit"],
+          MAX_AGE_SECONDS: 180,
+          MIN_CONFIDENCE: 0.75,
+          TIME_EXIT_MINUTES: 60,
+        },
+      },
+      client: "mcp",
+    });
+  });
+});
+
+describe("segnals_set_news_filter", () => {
+  it("writes MT5 NEWS_FILTER via PUT /bots/<id> without confirmation and passes backend warning", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "put").mockResolvedValue({
+      msg: "Bot updated",
+      warning: "News pause works on MT5 bots only",
+    });
+
+    const handler = getHandler(handlers, "segnals_set_news_filter");
+    const result = await handler({
+      bot_id: 12,
+      enabled: true,
+      impact: ["high", "medium", "high"],
+      minutes_before: 15,
+      minutes_after: 30,
+      currencies: ["USD", "EUR", "USD"],
+    });
+
+    const data = JSON.parse(result.content[0].text);
+    expect(data.executed).toBe(true);
+    expect(data.warning).toContain("MT5 bots only");
+    expect(client.put).toHaveBeenCalledWith("/bots/12", {
+      config: {
+        NEWS_FILTER: {
+          ENABLED: true,
+          IMPACT: ["high", "medium"],
+          MINUTES_BEFORE: 15,
+          MINUTES_AFTER: 30,
+          CURRENCIES: ["USD", "EUR"],
+        },
+      },
+      client: "mcp",
+    });
   });
 });

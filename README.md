@@ -94,15 +94,15 @@ The **Segnals MCP Server** is a thin, secure gateway designed for the Model Cont
 
 ## Features & Capability Overview
 
-The server exposes **39 distinct tools** and one resource template structured across the following trading features:
+The server exposes **46 distinct tools** and one resource template structured across the following trading features:
 
 *   **Several Accounts**: Hold one key per account under a label, list them, and name the account on every call.
 *   **Account & Meta**: Verify the key and read the account tier, subscription, and which exchanges are connected.
 *   **Stats**: Read the dashboard and profit/loss for a period (24h, 7d, 30d, all, or a date range), per-bot performance, and trades.
-*   **Life Cycle Control**: Create, update, start, stop, restart, and delete bots.
-*   **Indicator Filter**: Switch the ADX, RSI, EMA, and ATR gates of a bot's indicator filter on or off and set their parameters.
+*   **Life Cycle Control & Capital**: Create, update, start, stop, restart, and delete bots; read and declare bot trading capital.
+*   **Filters, Chart Patterns & News Trading**: Switch indicator gates (ADX, RSI, EMA, ATR), configure MT5 14-pattern recognition (`PATTERN_RECOGNITION` — MT5 live only), MT5 news pause (`NEWS_FILTER`), and demo-only news trading (`NEWS_TRADE` — MT5 Demo & Bybit Demo).
 *   **Marketplace**: Browse listings, copy paid or free strategies, and manage public offerings.
-*   **Market Feed**: Read the market newsfeed.
+*   **Market Feed & Calendar**: Read the market newsfeed, ForexFactory economic calendar, and crypto/central-bank news intake items.
 *   **Settings Catalog**: Every setting of each engine (mt5, bybit, phemex, grid) with its type, unit, range, default, meaning and money flag, as a tool and as the resource `segnals://settings/{engine}`.
 *   **Fleet (master key)**: Read the fleet a master key manages, with its policy and allowed connections, and the fleet's KPI report for 24h, 7d or 30d. Check a plan of many changes (it changes nothing), apply a checked plan the person approved, follow it, and stop every bot of the fleet at once.
 
@@ -257,12 +257,12 @@ The server utilizes scoped access tokens to restrict API permissions. The follow
 | `read:account` | Account | Access account profiles, billing details, and subscription tiers. |
 | `read:stats` | Performance | View PnL statistics, drawdown ratios, and trade logs. |
 | `read:bots` | Bots | View current active/inactive trading bots and their configs. |
-| `write:bots` | Bots | Create, update, and delete trading bots; set indicator filters. |
+| `write:bots` | Bots | Create, update, and delete trading bots; set capital, indicator filters, pattern recognition, news pause, and demo news trading. |
 | `control:bots` | Bots | Start, stop, and restart trading bots. |
 | `write:strategies` | Strategies | Create a bot with a full strategy configuration in one call. |
 | `read:marketplace` | Marketplace | Search public listings and view pricing details. |
 | `write:marketplace` | Marketplace | Publish strategies and manage personal marketplace offerings. |
-| `read:news` | Market Feed | Retrieve the market newsfeed. |
+| `read:news` | Market Feed | Retrieve the market newsfeed, economic calendar, and news intake items. |
 | `read:knowledge` | Support | Reserved. No tool uses it yet. |
 | `manage:notifications` | Notifications | Fetch and save bot alerts and channel preferences. |
 
@@ -274,7 +274,7 @@ For detailed information, see the [Authentication Documentation](docs/AUTHENTICA
 
 ## Tool Reference
 
-The following table summarizes the **39 tools** exposed by the Segnals MCP server. Every tool takes `account`, the label of the account to act on: optional with one account, required with several (except `segnals_list_accounts`, where it only narrows the list).
+The following table summarizes the **46 tools** exposed by the Segnals MCP server. Every tool takes `account`, the label of the account to act on: optional with one account, required with several (except `segnals_list_accounts`, where it only narrows the list).
 
 | Tool Name | Operation | Description | Required Scope | Confirmation |
 |---|---|---|---|---|
@@ -294,9 +294,14 @@ The following table summarizes the **39 tools** exposed by the Segnals MCP serve
 | `segnals_get_bot_logs` | Read | One bot's execution logs. | `read:bots` | No |
 | `segnals_get_strategy_schema` | Read | One bot's current config: the settings that can be changed. | `read:bots` | No |
 | `segnals_explain_config` | Read | A bot's config with risk warnings (martingale, leverage above 10x, stop-loss). | `read:bots` | No |
+| `segnals_get_bot_capital` | Read | One bot's declared trading capital, drawdown floor, and capital history. | `read:bots` | No |
 | `segnals_create_bot` | Write | Create a new bot (starts stopped). | `write:bots` | ✋ **Yes** |
 | `segnals_update_bot` | Write | Change a bot's config or name. | `write:bots` | ✋ **Yes** |
 | `segnals_delete_bot` | Write | Permanently delete a bot. | `write:bots` | ✋ **Yes** |
+| `segnals_set_bot_capital` | Write | Declare a bot's trading capital and optional currency. | `write:bots` | ✋ **Yes** |
+| `segnals_set_pattern_recognition` | Write | Configure the 14 hardened chart patterns (live on MT5 only; SELECTION_MODE unused). | `write:bots` | ✋ **Yes** |
+| `segnals_set_news_trade` | Write | Configure MT5 Demo or Bybit Demo news trading (demo-only until live acceptance). | `write:bots` | ✋ **Yes** |
+| `segnals_set_news_filter` | Write | Configure the MT5 economic-calendar news pause (NEWS_FILTER). | `write:bots` | No |
 | `segnals_start_bot` | Control | Start a bot. | `control:bots` | ✋ **Yes** |
 | `segnals_stop_bot` | Control | Stop a bot. | `control:bots` | No |
 | `segnals_restart_bot` | Control | Restart a bot. | `control:bots` | ✋ **Yes** |
@@ -308,6 +313,8 @@ The following table summarizes the **39 tools** exposed by the Segnals MCP serve
 | `segnals_copy_strategy` | Write | Copy a marketplace strategy (free or paid). | `write:marketplace` | ✋ **Yes** |
 | `segnals_publish_listing` | Write | Publish a bot as a marketplace listing (VIP). | `write:marketplace` | ✋ **Yes** |
 | `segnals_get_news` | Read | Market newsfeed. | `read:news` | No |
+| `segnals_get_news_calendar` | Read | Economic calendar (ForexFactory + BLS actuals) driving MT5 news pause and news trading. | `read:news` | No |
+| `segnals_get_news_items` | Read | Ingested crypto and central-bank news items backing Bybit Demo news trading. | `read:news` | No |
 | `segnals_get_notifications` | Read | Notification preferences. | `manage:notifications` | No |
 | `segnals_set_notifications` | Write | Update notification preferences. | `manage:notifications` | No |
 | `segnals_get_settings_catalog` | Read | Every setting of an engine: path, type, unit, range, default, meaning, money flag. | any valid key | No |
