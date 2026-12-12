@@ -92,6 +92,56 @@ export interface ConnectionStatus {
   telegram: boolean;
 }
 
+/** Source of a fleet connection's live equity reading from `GET /fleet`. */
+export type FleetEquitySource = "mt5_telemetry" | "bot_telemetry" | "venue_wallet";
+
+/** Non-sensitive connection summary returned inside `GET /fleet` (`fleets[].connections[]`). */
+export interface FleetConnection {
+  id: string;
+  /** Connection display name. */
+  name?: string | null;
+  exchange: string;
+  /** `"demo"` | `"testnet"` | `"mainnet"` for crypto, `null` for MT5. */
+  network?: string | null;
+  demo: boolean;
+  real_money_reason: string | null;
+  /** `"USD"`/`"USC"` for MT5, `"USDT"` default for Bybit/Phemex. */
+  currency?: string | null;
+  /** Live account balance. */
+  equity?: number | null;
+  equity_source?: FleetEquitySource | null;
+  /** Running bots across the user's account on this connection (integer only). */
+  active_bots_on_connection?: number;
+  /** Bots belonging to this fleet on this connection. */
+  fleet_bots_on_connection?: number;
+  demo_check?: Record<string, unknown> | null;
+  progress?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
+/** Fleet summary returned inside `GET /fleet` (`fleets[]`). */
+export interface FleetSummary {
+  id: number;
+  status: string;
+  created_by?: string;
+  issued_by_segnals?: boolean;
+  accepted_at?: string | null;
+  created_at?: string;
+  key?: { id: string; prefix: string; mode: string } | null;
+  policy: Record<string, unknown>;
+  bot_ids: number[];
+  counts: { bots: number; running: number; [key: string]: unknown };
+  connections: FleetConnection[];
+  [key: string]: unknown;
+}
+
+/** Response from `GET /fleet`. */
+export interface FleetResponse {
+  account: { tier: string; bot_limit: number; bot_count: number; [key: string]: unknown };
+  fleets: FleetSummary[];
+  [key: string]: unknown;
+}
+
 /** Notification preferences from GET /api/user/notification-preferences */
 export interface NotificationPreferences {
   system_reminders?: boolean;

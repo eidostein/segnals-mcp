@@ -350,7 +350,7 @@ Read it before you plan or change any bot setting. Use only the paths it lists, 
 one whose `key_may_change` is false. Never guess a setting name.
 
 ### Fleet (master key: `manage:fleet`, `read:stats`)
-- `segnals_get_fleet` — the fleet's status, its policy (the caps a change must fit), its bots, and each allowed connection's exchange, demo or real, currency and equity
+- `segnals_get_fleet` — the fleet's status, its policy (the caps a change must fit), its bots, and each allowed connection's `id`, `name`, `exchange`, `network` (`"demo"`/`"testnet"`/`"mainnet"` for crypto; `null` for MT5), `demo` flag, `currency` (`"USD"`/`"USC"` for MT5, `"USDT"` default for Bybit/Phemex), live `equity`, `equity_source` (`"mt5_telemetry"` for MT5, `"bot_telemetry"` when a bot is running on the Bybit/Phemex connection, or `"venue_wallet"` direct cached exchange wallet read even when 0 bots are running), `active_bots_on_connection` (running bots across the user's account on that connection, integer only), and `fleet_bots_on_connection`
 - `segnals_fleet_report` — KPIs per bot, per fleet and in total for 24h, 7d (default) or 30d, against the period before, with each bot's health
 
 Only a master key reads these. The account holder creates it in Settings → Bot manager. A KPI that is null was
@@ -366,7 +366,11 @@ Plan per account, show the person the diff, and apply only what the person appro
 fleet through plans only: the other write tools answer it `use_fleet_plans`. Never say a real-money bot started
 until the plan says `applied`.
 
-For Crypto (`bybit`/`phemex`) fleets, plan risk checks use each bot's declared `capital` (`capital` +
+**Master keys vs Manual API keys & Crypto fleet risk:** A master key sees only its own fleet's bots (and changes
+them only through fleet plans), whereas a manual key from **Settings → API Keys** has no fleet and manages all
+account bots directly. On `segnals_get_fleet`, `active_bots_on_connection` tells you whether manually created
+bots are already running on the same connection without leaking non-fleet bot details. For Crypto
+(`bybit`/`phemex`) fleets, plan risk checks still use each bot's declared `capital` (`capital` +
 `capital_currency: "USD"`), NOT `connections[].equity` — never block planning or starting Crypto fleet bots
 just because `connections[].equity` is null (and remember the master key only lists bots belonging to the
 fleet, not manually created bots outside it).
