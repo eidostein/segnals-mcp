@@ -3,7 +3,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { ApiKeyError, ForbiddenError, ScopeError } from "../src/errors.js";
+import { ApiKeyError, ForbiddenError, NetworkError, ScopeError } from "../src/errors.js";
 import { isConnectorMode, transportMode, TransportChoiceError } from "../src/mode.js";
 
 afterEach(() => {
@@ -31,7 +31,7 @@ describe("error texts", () => {
     expect(new ForbiddenError().message).toContain("check the key's scopes at Settings → API Keys");
   });
 
-  it("say to connect again in Claude in the hosted connector, and never name SEGNALS_API_KEY", () => {
+  it("say to reconnect in the hosted connector, and never name SEGNALS_API_KEY or SEGNALS_API_BASE", () => {
     process.env.SEGNALS_MCP_TRANSPORT = "http";
     const texts = [
       new ApiKeyError("Invalid or revoked API key").message,
@@ -44,5 +44,8 @@ describe("error texts", () => {
       expect(text).not.toContain("API Keys");
     }
     expect(texts[1]).toContain("`write:bots` or `write:strategies`");
+    const network = new NetworkError("ECONNREFUSED").message;
+    expect(network).not.toContain("SEGNALS_API_BASE");
+    expect(network).not.toContain("SEGNALS_API_KEY");
   });
 });

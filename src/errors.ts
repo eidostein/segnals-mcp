@@ -123,7 +123,9 @@ export class ServerError extends SegnalsApiError {
 export class NetworkError extends SegnalsApiError {
   constructor(detail: string) {
     super(
-      `Could not reach the Segnals API: ${detail}. Check your network connection and SEGNALS_API_BASE setting.`,
+      isConnectorMode()
+        ? `Could not reach the Segnals API: ${detail}. This may be temporary — try again shortly.`
+        : `Could not reach the Segnals API: ${detail}. Check your network connection and SEGNALS_API_BASE setting.`,
       0,
       "network_error",
     );

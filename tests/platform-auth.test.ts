@@ -130,6 +130,32 @@ describe("PlatformAuth.check", () => {
       await expect(t.auth.check(token("sgc_at_"))).rejects.toBeInstanceOf(PlatformUnavailable);
     }
   });
+
+  it("accepts the exact platform /api/oauth/introspect payload (integer connection_id, no client_id, sk_live_ or sk_test_)", async () => {
+    const exp = Math.floor(1_000_000_000_000 / 1000) + 3600;
+    for (const prefix of ["sk_test_", "sk_live_"] as const) {
+      const upstream = token(prefix);
+      const t = setup(() => ({
+        status: 200,
+        body: {
+          active: true,
+          aud: RESOURCE,
+          scope: "read:account read:bots",
+          exp,
+          connection_id: 42,
+          upstream_token: upstream,
+        },
+      }));
+      const result = await t.auth.check(token("sgc_at_"));
+      expect(result).toEqual({
+        upstreamToken: upstream,
+        connectionId: "42",
+        clientId: "",
+        scope: "read:account read:bots",
+        exp,
+      });
+    }
+  });
 });
 
 describe("PlatformAuth.readDocument", () => {

@@ -24,11 +24,11 @@ export function transportMode(env: NodeJS.ProcessEnv = process.env): Transport {
   );
 }
 
-/** True in the hosted connector: texts then say "connect again in Claude" instead of "set SEGNALS_API_KEY". */
+/** True in the hosted connector: texts then say to reconnect in the AI assistant instead of setting SEGNALS_API_KEY. */
 export function isConnectorMode(env: NodeJS.ProcessEnv = process.env): boolean {
   return (env.SEGNALS_MCP_TRANSPORT ?? "").trim() === "http";
 }
 
 /** What a user of the hosted connector does when the connection's access is not enough or has ended. */
 export const RECONNECT_HINT =
-  "In Claude, open Settings → Connectors, disconnect Segnals, connect it again and allow the permissions you need.";
+  "In your AI assistant (Claude, ChatGPT, Antigravity, Cursor — e.g., Settings → Connectors), disconnect Segnals, connect it again and allow the permissions you need.";
