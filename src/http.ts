@@ -26,7 +26,7 @@ import { PlatformAuth, PlatformUnavailable, type TokenCheck } from "./platform-a
 import { registerSettingsResource } from "./resources/settings.js";
 import { registerAllTools } from "./tools/index.js";
 
-export const SERVER_VERSION = "0.2.0";
+export const SERVER_VERSION = "0.3.0";
 
 /** The API's own body ceiling (`MAX_API_KEY_BODY_BYTES`). */
 export const MAX_BODY_BYTES = 1024 * 1024;
