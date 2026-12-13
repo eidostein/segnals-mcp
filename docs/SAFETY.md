@@ -1,20 +1,22 @@
 # Safety & Limitations
 
+Whether you connect through the **hosted OAuth 2.1 MCP connector** (`https://mcp.segnals.com/mcp`) or run the **local stdio server** with a manual API key, every tool call flows through the exact same Segnals API enforcement layer (`resolve_api_key`). All **46 tools** observe identical security boundaries.
+
 ## What the MCP Server CAN Do
 
 ### Read Operations
 - ✅ Read your account details, subscription status, and connection status
 - ✅ View your trading dashboard, PnL, performance metrics, and trade history
-- ✅ List, inspect, and explain your bot configurations
+- ✅ List, inspect, and explain your bot configurations and declared capital
 - ✅ Browse the strategy marketplace and view listings
-- ✅ Read the market newsfeed
+- ✅ Read the market newsfeed, ForexFactory + BLS economic calendar, and news intake items
 - ✅ View your notification preferences
 
-### Write Operations (with confirmation)
+### Write Operations (opt-in scopes, with confirmation)
 - ✅ Create, update, and delete trading bots
 - ✅ Start, stop, and restart bots
 - ✅ Create full strategies (bot + config in one call)
-- ✅ Configure indicator filters (ADX, RSI, EMA, ATR)
+- ✅ Configure indicator filters (ADX, RSI, EMA, ATR), chart pattern recognition, news pause, and demo-only news trading
 - ✅ Copy strategies from the marketplace
 - ✅ Publish your strategies to the marketplace
 - ✅ Update notification preferences
@@ -23,15 +25,32 @@
 
 ## What the MCP Server CANNOT Do
 
-- ❌ **Move or withdraw funds** — the agent has no access to fund transfers
+- ❌ **Move or withdraw funds** — no withdrawal scopes exist or are accepted; the agent has no access to fund transfers
 - ❌ **Access exchange API keys/secrets or MT5 passwords** — credentials are entered
-  only in the Segnals dashboard and are never exposed via the API
-- ❌ **Perform admin actions** — admin endpoints are blocked for API keys
+  only in the Segnals dashboard, are stripped from API responses, and are rejected on writes
+- ❌ **Perform admin actions** — admin endpoints are blocked for API keys and OAuth connections
 - ❌ **Change your password or email** — these endpoints are blocked
-- ❌ **Execute shell commands or access URLs** — zero SSRF or RCE surface
+- ❌ **Widen its own OAuth permissions** — `/api/oauth/*` endpoints reject API keys and connector tokens
+- ❌ **Execute shell commands or access arbitrary URLs** — zero SSRF or RCE surface
 - ❌ **Process affiliate payouts** — blocked by design
 - ❌ **Bypass tier limits** — if your plan limits you to N bots, the API enforces it
 - ❌ **Access other users' data** — strict tenant isolation
+
+---
+
+## Hosted OAuth Connector Security Boundaries
+
+When using the hosted connector (`https://mcp.segnals.com/mcp`, staging `https://mcp-test.segnals.com/mcp`) from **Claude (`claude.ai`)**, **ChatGPT**, **Antigravity**, or **Cursor**:
+
+- **Zero-credential hosted server:** The hosted server stores **no** user API keys, **no** exchange credentials, and **no** OAuth refresh tokens. For each MCP request, it introspects the bearer access token (`sgc_at_...`, 1-hour lifetime) with Segnals (`POST /api/oauth/introspect`) and receives a short-lived derived upstream credential (`sk_test_...` or `sk_live_...`) used only for that isolated per-request `McpServer` and `SegnalsClient`.
+- **OAuth 2.1 + PKCE (`S256`) + CIMD:** Every sign-in requires PKCE `S256`, verifies the client's identity document from an allowlisted host (`OAUTH_CIMD_HOSTS`, default `claude.ai`), and verifies exact `redirect_uri` and `resource` bindings. No open dynamic client registration endpoint is exposed.
+- **Consent page protections (`/oauth/authorize`):**
+  - **Read-only launch default:** The 5 read scopes (`read:account`, `read:stats`, `read:bots`, `read:marketplace`, `read:news`) are ticked by default; production launches with read scopes only, and write/control scopes are opt-in only when enabled.
+  - **Demo-only default:** **Demo bots only** (`test`) is selected by default; access to **All my bots** (`live`) requires an explicit choice.
+  - **Frame-busting & CSRF warning:** The consent page refuses to render inside an embedded frame and displays the client name, redirect destination host, and signed-in account before you click **Allow**.
+  - **Fixed scopes:** Scopes cannot be escalated after approval — disconnect and reconnect to change permissions.
+- **Automatic reuse protection:** Authorization codes (60 s) and refresh tokens (60 days) are single-use. Reusing an authorization code or presenting a rotated refresh token past the 60-second grace window revokes the entire connection automatically.
+- **Instant disconnect:** Clicking **Disconnect** in **Settings → API Keys → Connected Apps** revokes the connection, its connector key record, and all access & refresh tokens in one atomic database write. The Segnals API refuses the next call immediately and refresh attempts return `invalid_grant`.
 
 ---
 
@@ -39,7 +58,7 @@
 
 > [!WARNING]
 > **Blast-Radius Boundaries:**
-> Worst-case key compromise allows an attacker to read the compromised user's statistics, and create/update/control/delete **only that user's own bots**. It **cannot** be used to withdraw/move funds, read exchange API secrets or MT5 passwords, modify email/password, affect other tenants, or perform administrative operations. Damage is bounded and fully recoverable by revoking the key in the dashboard.
+> Worst-case compromise of a manual API key or an authorized OAuth connection allows an attacker to act **only within the approved scopes and bot mode (`Demo bots only` vs `All my bots`) for that single user** (on production's read-only launch default for hosted OAuth, read-only access only; if write/control scopes are granted, creating/updating/controlling/deleting only that user's own bots). It **cannot** be used to withdraw or move funds, read or write exchange API secrets or MT5 passwords, modify email/password, affect other tenants, or perform administrative operations. Access is immediately cut off by clicking **Disconnect** in **Settings → API Keys → Connected Apps** (or revoking the manual key in **Settings → API Keys**).
 
 ---
 
@@ -131,11 +150,12 @@ Users must enter exchange credentials at **segnals.com → Settings → Connecti
 
 ## Data Privacy
 
-- **Data in transit:** All API communication uses HTTPS/TLS
-- **Data at rest:** API key hashes stored server-side; no plaintext keys
-- **Data exposure:** The agent sees only data permitted by the key's scopes
-- **No logging of secrets:** API keys are never included in logs or error output
-- **Tenant isolation:** Each key is bound to one user; cross-tenant access is impossible
+- **Data in transit:** All MCP and API communication uses HTTPS/TLS
+- **Data at rest:** API keys, OAuth codes, and access/refresh tokens are stored only as SHA-256 hashes server-side; no plaintext tokens or keys are stored
+- **Data exposure:** The connected AI client receives only responses permitted by the approved scopes and bot mode
+- **No logging of secrets:** API keys, OAuth tokens, resource secrets, and tool arguments are never written to logs or error output
+- **Tenant isolation:** Each OAuth connection and API key is bound to one user; cross-tenant access is impossible
+- **Full audit trail:** Every tool call is logged against its connection or key ID
 
 ---
 
@@ -145,4 +165,4 @@ Users must enter exchange credentials at **segnals.com → Settings → Connecti
 - **Review bot configurations** before starting — understand what each parameter does
 - **Start with small position sizes** and low leverage until you're confident
 - **Monitor your bots regularly** — automated trading still requires oversight
-- **Use read-only keys** when you only need to check status
+- **Start read-only & demo-only** — keep the default read-only scopes and **Demo bots only** mode until you specifically need write/control access

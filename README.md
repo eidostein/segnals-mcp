@@ -1,6 +1,6 @@
 # Segnals MCP Server
 
-Manage your Segnals trading bots, strategies, PnL, and the strategy marketplace from any AI agent (Claude, Cursor, Claude Code, Windsurf, Copilot, etc.) — securely, by just talking.
+Manage your Segnals trading bots, strategies, PnL, and the strategy marketplace from any AI agent (Claude, ChatGPT, Antigravity, Cursor, Claude Code, Windsurf, Copilot, etc.) — securely, by just talking. Connect in 2 clicks via our **hosted OAuth 2.1 MCP connector** (`https://mcp.segnals.com/mcp`) or run locally over **stdio** — all **46 tools** are identical across both transports.
 
 [![CI Build Status](https://github.com/eidostein/segnals-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eidostein/segnals-mcp/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -75,7 +75,10 @@ Here is how a conversation with an MCP-enabled agent flows:
 
 **Segnals** is an institutional-grade, multi-tenant algorithmic trading and AI ecosystem. It enables retail traders and quants to write, backtest, and deploy high-frequency trading (HFT) bots across cryptocurrency exchanges (via CCXT) and Forex brokers (via a custom MetaTrader 5 Redis bridge).
 
-The **Segnals MCP Server** is a thin, secure gateway designed for the Model Context Protocol (MCP). It exposes a set of strictly typed developer APIs as tools to large language models (LLMs). This allows AI agents to read trading statistics, create strategies, modify parameters, and manage marketplace listings on behalf of the user, using secure, cryptographically hashed user keys.
+The **Segnals MCP Server** (`v0.3.0`) is a thin, secure gateway designed for the Model Context Protocol (MCP). It exposes **46 tools** over two transports with identical tool behavior:
+
+*   **Hosted OAuth 2.1 Connector (Recommended — Zero Install)**: Streamable HTTP at `https://mcp.segnals.com/mcp` (staging: `https://mcp-test.segnals.com/mcp`). Sign in with your Segnals account via OAuth 2.1 + PKCE (`S256`) + CIMD, approve scopes on `/oauth/authorize`, and start talking — no terminal commands and no manual API keys.
+*   **Local stdio Server**: Run locally via Docker (`ghcr.io/eidostein/segnals-mcp`) or from source with a cryptographically hashed scoped API key (`SEGNALS_API_KEY` or `SEGNALS_ACCOUNTS_FILE`).
 
 > ### 🔒 Security Boundaries (Can / Can't Do)
 >
@@ -111,6 +114,22 @@ The server exposes **46 distinct tools** and one resource template structured ac
 ---
 
 ## Quickstart (60 Seconds)
+
+### Option 1: Hosted Connector (Recommended — Zero Terminal, 2 Clicks)
+
+Connect from **Claude (`claude.ai`)**, **ChatGPT**, **Antigravity**, or **Cursor** with nothing installed and no manual API key:
+
+1.  **Paste the Hosted MCP URL** in your AI assistant:
+    *   **Production:** `https://mcp.segnals.com/mcp`
+    *   **Staging:** `https://mcp-test.segnals.com/mcp`
+    *   For example, in **Claude (`claude.ai`)**: **Settings → Connectors → Add custom connector** → paste `https://mcp.segnals.com/mcp` → **Connect**.
+2.  **Approve on Segnals (`/oauth/authorize`)**: Sign in to your Segnals account, review the requested scopes (read-only **5 read scopes** are ticked by default and production launches read-only; write/control scopes are opt-in only when enabled), pick **Demo bots only** (default) or **All my bots**, and click **Allow**.
+3.  **Verify Connection**: Ask your assistant:
+    > *"Use segnals_whoami to verify who I am connected as on Segnals."*
+
+Disconnect at any time in **Settings → API Keys → Connected Apps → Disconnect** (revokes access & refresh tokens immediately). See [docs/HOSTED.md](docs/HOSTED.md) and [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) for details.
+
+### Option 2: Local stdio (Docker + Scoped API Key)
 
 ### 1. Get an API Key
 Log in to your dashboard at [segnals.com](https://segnals.com), navigate to **Settings → API Keys**, generate a key, and select the desired scopes (e.g., `read:account`, `read:bots`). Copy the token (`sk_live_...` or `sk_test_...`).
@@ -201,7 +220,18 @@ Every tool then takes `account`, the label, and refuses a call without it, listi
 
 ## Client Configuration
 
-The server runs on standard input/output (`stdio`) streams. Depending on your editor or chat interface, add the following configuration:
+### Hosted Connector (OAuth 2.1, Streamable HTTP — Zero Install)
+
+Paste `https://mcp.segnals.com/mcp` (or `https://mcp-test.segnals.com/mcp` for staging) — all **46 tools** work identically to local stdio, with OAuth 2.1 + PKCE (`S256`) + CIMD sign-in on Segnals (`/oauth/authorize`):
+
+*   **Claude (`claude.ai`)**: **Settings → Connectors → Add custom connector** → paste `https://mcp.segnals.com/mcp` → **Connect** → sign in & click **Allow**.
+*   **ChatGPT**: **Settings → Apps & Connectors → Create** → paste `https://mcp.segnals.com/mcp` → sign in & approve permissions.
+*   **Antigravity**: **MCP Servers → Manage MCP Servers → View raw config** → add `"segnals": { "serverUrl": "https://mcp.segnals.com/mcp" }` inside `mcpServers` (or copy the snippet on `/start` in your Segnals dashboard).
+*   **Cursor**: Use the one-click **Open in Cursor** link on `/start`, or **Settings → Tools & MCP → New MCP Server** → add `"segnals": { "url": "https://mcp.segnals.com/mcp" }` inside `mcpServers`.
+
+### Local stdio Clients (Docker or Source + API Key)
+
+The local server runs on standard input/output (`stdio`) streams. Depending on your editor or chat interface, add the following configuration:
 
 ### 1. Claude Desktop
 File locations:
@@ -250,7 +280,12 @@ For more details, see the [Configuration Guide](docs/CONFIGURATION.md).
 
 ## Authentication & Scopes
 
-The server utilizes scoped access tokens to restrict API permissions. The following scopes can be bound to your API key:
+Segnals MCP supports two authentication paths that enforce the exact same API permission model:
+
+1.  **Hosted OAuth 2.1 Connector (`https://mcp.segnals.com/mcp`)**: Uses OAuth 2.1 Authorization Code + PKCE (`S256`) + Client ID Metadata Documents (CIMD). On `/oauth/authorize`, read scopes are ticked by default (**5 read scopes** at production launch: `read:account`, `read:stats`, `read:bots`, `read:marketplace`, `read:news`; write/control scopes are opt-in only when enabled) and **Demo bots only** is selected by default. Disconnect immediately in **Settings → API Keys → Connected Apps**.
+2.  **Scoped API Keys (Local stdio)**: Mint a key (`sk_live_…` or `sk_test_…`) in **Settings → API Keys** and pass it via `SEGNALS_API_KEY` (or `SEGNALS_ACCOUNTS_FILE` for multiple accounts).
+
+The following scopes can be bound to a connection or API key (`read:knowledge` and master-only `manage:fleet` are not offered on hosted OAuth connections):
 
 | Scope | Category | Description / Enforced Permissions |
 |---|---|---|
@@ -333,14 +368,14 @@ The resource template `segnals://settings/{engine}` (mt5, bybit, phemex, grid) h
 
 ## Security Model
 
-The Segnals MCP integration enforces safety guidelines:
+The Segnals MCP integration enforces safety guidelines across both the hosted OAuth connector and local stdio:
 
-1.  **Hashed Key Storage**: API keys are hashed with SHA-256 at rest. Plaintext keys are never stored in the database.
-2.  **Explicit Scope Restrictions**: Keys are restricted to their defined scopes. If a key is leaked, it can be revoked or rotated instantly without affecting main account passwords.
-3.  **Two-Step Confirmation Gating**: Destructive or financially significant tools (e.g., `create_bot`, `start_bot`, `copy_strategy`) require a `confirm: true` parameter. Calling them without `confirm: true` returns a safe JSON preview.
-4.  **Exchange Credentials Isolation**: Exchange API secrets and MT5 passwords never leave the primary Segnals servers. AI agents can configure *where* a bot executes, but can never see or export credentials.
-5.  **Per-Key Rate Limiting**: The backend limits keys to a default of 120 requests/minute to prevent loop bugs from overloading the API.
-6.  **Immutable Exclusions**: Admin functions, billing details, and withdrawal routes are hard-excluded from the API Key pathway.
+1.  **Hashed Storage & Zero-Key Hosted Server**: API keys, authorization codes, and OAuth tokens are stored only as SHA-256 hashes server-side. The hosted connector holds **no** user API keys and **no** refresh tokens — it introspects each incoming access token with Segnals (`POST /api/oauth/introspect`) and receives a short-lived derived upstream credential for that single request.
+2.  **Explicit Scope Restrictions & Instant Disconnect**: Connections and keys grant only the scopes you approve (read-only default at launch for hosted OAuth; **Demo bots only** default). Disconnect any hosted app in **Settings → API Keys → Connected Apps** (revoking access & refresh tokens immediately) or revoke/rotate a manual key without affecting your account password.
+3.  **Two-Step Confirmation Gating**: Destructive or financially significant tools (e.g., `segnals_create_bot`, `segnals_start_bot`, `segnals_copy_strategy`) require a `confirm: true` parameter. Calling them without `confirm: true` returns a safe JSON preview.
+4.  **Exchange Credentials Isolation**: Exchange API secrets and MT5 passwords never leave the primary Segnals servers. AI agents can configure *where* a bot executes, but can never read, export, or write credentials.
+5.  **Per-Key Rate Limiting & Auditing**: Every tool call is rate-limited (default 120 requests/minute per key) and audited in your account logs.
+6.  **Immutable Exclusions**: Admin functions, billing details, withdrawal routes (no withdrawal scopes exist or are accepted), password/email changes, and `/api/oauth/*` endpoints are hard-excluded from the API key and connector pathway.
 
 For further information, see the [Safety & Limitations Guide](docs/SAFETY.md).
 
@@ -400,9 +435,11 @@ The hosted connector ([docs/HOSTED.md](docs/HOSTED.md)) is the same server run b
 
 ## Compatibility Matrix
 
-| Server Version | Segnals API | MCP SDK | Node.js | Supported Clients | Status |
-|---|---|---|---|---|---|
-| `v0.1.x` | `v1` | `^1.12.1` | `>=18` | Claude Desktop, Claude Code, Cursor, Windsurf, Copilot | Current |
+| Server Version | Transport | Segnals API | MCP SDK | Node.js | Supported Clients | Status |
+|---|---|---|---|---|---|---|
+| `v0.3.x` | Hosted Streamable HTTP (`https://mcp.segnals.com/mcp`) & Local `stdio` | `v1` | `^1.12.1` | `>=18` | Claude (`claude.ai`), ChatGPT, Antigravity, Cursor, Claude Desktop, Claude Code, Windsurf, Copilot | Current |
+| `v0.2.x` | Local `stdio` | `v1` | `^1.12.1` | `>=18` | Claude Desktop, Claude Code, Cursor, Windsurf, Copilot | Previous |
+| `v0.1.x` | Local `stdio` | `v1` | `^1.12.1` | `>=18` | Claude Desktop, Claude Code, Cursor, Windsurf, Copilot | Previous |
 
 ---
 
@@ -437,7 +474,7 @@ Read [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt) first. These files contain 
 
 ## Roadmap
 
-*   [x] **Phase 4b: Remote OAuth Integration**: the hosted connector, `SEGNALS_MCP_TRANSPORT=http` ([docs/HOSTED.md](docs/HOSTED.md)). In your AI assistant (Claude, ChatGPT, Antigravity, Cursor — e.g., Settings → Connectors → Add custom connector): paste `https://mcp.segnals.com/mcp` → sign in to Segnals → Allow. Nothing to install. *(Built; not yet deployed)*
+*   [x] **Phase 4b: Remote OAuth Integration** — delivered in **`v0.3.0`** ([#8](https://github.com/eidostein/segnals-mcp/pull/8) / [#14](https://github.com/eidostein/segnals-mcp/pull/14)): the hosted Streamable HTTP connector (`SEGNALS_MCP_TRANSPORT=http`, [docs/HOSTED.md](docs/HOSTED.md)) serving all **46 tools**. Paste `https://mcp.segnals.com/mcp` in Claude (`claude.ai`), ChatGPT, Antigravity, or Cursor → sign in to Segnals → approve on `/oauth/authorize` → connected with nothing installed. *(Delivered in `v0.3.0`)*
 *   [ ] **Advanced Backtesting**: Run backtest jobs directly from the command line. *(Planned)*
 *   [ ] **Dynamic Telemetry WebSocket Stream**: Fetch sub-millisecond price changes. *(Planned)*
 
