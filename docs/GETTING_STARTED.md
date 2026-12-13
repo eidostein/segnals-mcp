@@ -1,55 +1,64 @@
 # Getting Started with Segnals MCP
 
-Choose the setup that fits your workflow — both expose the exact same **46 tools**:
+Choose the setup that fits your AI client — both connect to the same **46 tools** server:
 
-- **Path A: Hosted OAuth 2.1 Connector (Recommended)** — nothing to install, no terminal commands, no manual API keys. Works in **Claude (`claude.ai`)**, **ChatGPT**, **Antigravity**, and **Cursor**.
-- **Path B: Local stdio Server** — run locally via Docker or Node.js with a manual scoped API key (or multiple Segnals accounts).
+| Client | Recommended Setup | Connection |
+|---|---|---|
+| **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** | Hosted 2-Click Connector | `https://mcp.segnals.com/mcp` (no terminal, no manual API key) |
+| **ChatGPT** | Hosted 2-Click Connector | `https://mcp.segnals.com/mcp` (no terminal, no manual API key) |
+| **Antigravity, Cursor, and other local MCP clients** | Local `stdio` (Docker or local build) | `ghcr.io/eidostein/segnals-mcp:latest` or `node dist/index.js` + scoped API key from **Settings → API Keys** |
 
 ---
 
 ## Prerequisites
 
 - A [Segnals](https://segnals.com) account (free tier works for read-only)
-- **For Hosted Connector (Path A):** an OAuth-capable MCP client (**Claude (`claude.ai`)**, **ChatGPT**, **Antigravity**, or **Cursor**) — nothing else to install
-- **For Local stdio (Path B):** Docker, to run the published image; or Node.js 18 or later, to build from source; plus an MCP client (Claude Desktop, Claude Code, Cursor, Windsurf, etc.)
+- **For Hosted 2-Click Connector (Path A):** **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** or **ChatGPT** — nothing else to install
+- **For Local `stdio` (Path B):** Docker, to run the published image; or Node.js 18 or later, to build from source; plus a local MCP client (**Antigravity, Cursor**, Windsurf, Copilot, or Claude Desktop/Code in local mode)
 
 ---
 
-## Path A: Hosted OAuth 2.1 Connector (Recommended — 2 Clicks)
+## Path A: Hosted 2-Click Connector (Claude & ChatGPT — Zero Install)
 
-### 1. Add the Hosted MCP URL in your AI client
+### 1. Add the official Hosted MCP URL in your AI client
 
-- **Production URL:** `https://mcp.segnals.com/mcp`
-- **Staging URL:** `https://mcp-test.segnals.com/mcp`
+Use the single official Segnals hosted connector URL:
 
-*(You can also copy the exact URL, JSON snippet, or Cursor one-click link from `/start` in your Segnals dashboard.)*
+```
+https://mcp.segnals.com/mcp
+```
 
 | Client | Steps |
 |---|---|
-| **Claude (`claude.ai`)** | Open **Settings → Connectors → Add custom connector**, paste `https://mcp.segnals.com/mcp`, and click **Connect**. |
+| **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** | Open **Settings → Connectors → Add custom connector**, paste `https://mcp.segnals.com/mcp`, and click **Connect**. |
 | **ChatGPT** | Open **Settings → Apps & Connectors → Create**, paste `https://mcp.segnals.com/mcp`, and start sign-in. |
-| **Antigravity** | Open **MCP Servers → Manage MCP Servers → View raw config**, add `"segnals": { "serverUrl": "https://mcp.segnals.com/mcp" }` inside `mcpServers`, and save. |
-| **Cursor** | Click **Open in Cursor** on `/start`, or open **Settings → Tools & MCP → New MCP Server** and add `"segnals": { "url": "https://mcp.segnals.com/mcp" }` inside `mcpServers`. |
 
-### 2. Approve on the Segnals consent page (`/oauth/authorize`)
+### 2. Approve permissions on Segnals
 
-Your client initiates an **OAuth 2.1 + PKCE (`S256`) + CIMD** sign-in and opens `/oauth/authorize` on Segnals:
+Your AI client opens Segnals so you can review and approve access:
 
-1. **Sign in** to your Segnals account (if not already signed in, Segnals returns you to the exact authorization request afterward).
-2. **Verify** the client name, redirect destination host, and your signed-in account. Approve only requests you started yourself in your own AI app a moment ago.
-3. **Review permissions (scopes):** The **5 read-only scopes** (`read:account`, `read:stats`, `read:bots`, `read:marketplace`, `read:news`) are ticked by default — production launches read-only; write and control scopes are opt-in only when enabled.
-4. **Choose bot access scope:** **Demo bots only** (recommended default) or **All my bots**.
-5. Click **Allow** (or **Cancel** to deny).
+1. **Sign in** to your Segnals account (if not already signed in, Segnals brings you right back to the approval screen).
+2. **Verify** the app name and your signed-in Segnals account. Approve only requests you started yourself a moment ago.
+3. **Review what IS available right now (Strict Read-Only Mode):**
+   - `read:account` — account profile, subscription plan, and bot limits (never passwords or secrets)
+   - `read:stats` — performance metrics, PnL, win rate, drawdown, and trade history
+   - `read:bots` — your bots, live status, strategy configs, and execution logs
+   - `read:marketplace` — browse published strategies and performance metrics
+   - `read:news` — live economic calendar events, release actuals, and market news
+4. **Locked off & strictly impossible by design:**
+   - **Locked off by default on the hosted connector:** `write:*` and `control:bots` (creating, editing, deleting, starting, stopping, or restarting bots).
+   - **Strictly impossible by design:** never moves or withdraws funds, never reads or writes exchange API secrets or MT5 passwords, and never changes your password, email, billing, or admin settings.
+5. **Choose bot access scope:** **Demo bots only** (recommended default) or **All my bots**, then click **Allow** (or **Cancel** to deny).
 
-### 3. Verify & disconnect any time
+### 3. Verify & disconnect in 1 click anytime
 
 Ask your assistant: *"Use the segnals_whoami tool to verify the connection."*
 
-To revoke access instantly at any time, go to **Settings → API Keys → Connected Apps** on Segnals and click **Disconnect**. All access and refresh tokens for that connection are revoked immediately, and the Segnals API refuses the next call right away. Scopes are fixed at approval — disconnect and reconnect to change permissions.
+To revoke access instantly at any time, go to **Settings → API Keys → Connected Apps** on Segnals and click **Disconnect**. Access ends immediately on the very next request.
 
 ---
 
-## Path B: Local stdio Server (Docker or Source + API Key)
+## Path B: Local `stdio` Server (Antigravity, Cursor & Other Local MCP Clients)
 
 ### Step 1: Create Your Account
 
@@ -126,7 +135,7 @@ node dist/index.js
 ```
 
 Then configure your MCP client — see [CONFIGURATION.md](CONFIGURATION.md) for
-Claude Desktop, Claude Code, and Cursor setup snippets.
+Antigravity, Cursor, Claude Desktop, and Claude Code setup snippets.
 
 ---
 
@@ -154,27 +163,10 @@ Try these prompts to explore:
 
 ---
 
-## Staging
-
-For the **hosted connector**, use `https://mcp-test.segnals.com/mcp` (authorizes against `https://test.segnals.com`).
-
-For **local stdio**, `SEGNALS_API_BASE` chooses the server; the key's prefix does not. To point the MCP
-server at Segnals' staging environment instead of production:
-
-```bash
-export SEGNALS_API_KEY=sk_live_your_staging_key
-export SEGNALS_API_BASE=https://test.segnals.com/api
-```
-
-Staging needs its own API key, created on test.segnals.com, and it is not all demo: some
-accounts there trade real money. Treat a staging key like a production key.
-
----
-
 ## Next Steps
 
-- [Hosted Connector](HOSTED.md) — hosted Streamable HTTP architecture and operator reference
-- [Authentication](AUTHENTICATION.md) — OAuth 2.1 + PKCE + CIMD, scopes, rotation, security
+- [Configuration](CONFIGURATION.md) — client setup snippets for Antigravity, Cursor, and other local MCP clients
+- [Authentication](AUTHENTICATION.md) — OAuth 2.1 security model, scopes, key rotation, and revocation
 - [Tools Reference](TOOLS.md) — all 46 tools with examples
-- [Safety](SAFETY.md) — what the MCP can and cannot do
+- [Safety](SAFETY.md) — strict read-only boundaries, hard exclusions, and confirmation gates
 - [Troubleshooting](TROUBLESHOOTING.md) — common errors and fixes

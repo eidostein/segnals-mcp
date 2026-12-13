@@ -1,29 +1,27 @@
 # The hosted connector
 
-The same server, run once by Segnals, so that a customer can connect from their AI assistant (Claude, ChatGPT,
-Antigravity, Cursor, or another OAuth-capable MCP client) with nothing installed. Design and acceptance criteria:
-segnals-test SPEC 443.
+The same server, run once by Segnals, so that a customer can connect from **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** or **ChatGPT** with nothing installed.
 
 ## For a customer
 
 1. In your AI assistant, add a custom MCP connector (for example, in Claude: **Settings → Connectors → Add custom
-   connector**).
+   connector**, or in ChatGPT: **Settings → Apps & Connectors → Create**).
 2. Paste `https://mcp.segnals.com/mcp` and add it.
-3. Your assistant opens the Segnals sign-in. Sign in, choose what the connection may do, and press **Allow**.
+3. Your assistant opens the Segnals sign-in. Sign in, review the permissions, and press **Allow**.
 
 That is all: no API key, no install. To end it, disconnect it in your AI assistant, or press **Disconnect** under
-**Settings → API Keys → Connected apps** on Segnals. Each connection holds its own key on Segnals, so ending one ends
+**Settings → API Keys → Connected Apps** on Segnals. Each connection holds its own key on Segnals, so ending one ends
 nothing else.
 
-On the Segnals consent page the customer chooses:
+On the Segnals consent page the customer reviews:
 
 | Choice | Options |
 |---|---|
-| Permissions (scopes) | Read, change, and control scopes offered by the deployment (`OAUTH_CONNECTOR_SCOPES`). Read scopes are ticked by default; production launches with read scopes only. |
+| Permissions (scopes) | **Strict Read-Only Mode** by default (`read:account`, `read:stats`, `read:bots`, `read:marketplace`, `read:news`). `write:*` and `control:bots` are locked off by default on the hosted connector. |
 | Bot access mode | **Demo bots only** (`test`, default) or **All my bots** (`live`). |
 
-A connection never reads or writes a broker or exchange credential, never touches a protected bot, and cannot reach
-the account's password, profile or admin routes. The platform holds these rules, not this server.
+A connection never moves or withdraws funds, never reads or writes a broker or exchange credential, never touches a protected bot, and cannot reach
+the account's password, email, billing, profile, or admin routes. The platform holds these rules, not this server.
 
 ## For whoever runs it
 
@@ -39,7 +37,7 @@ docker run -d --name segnals-mcp --restart unless-stopped -p 127.0.0.1:8080:8080
 | `SEGNALS_MCP_TRANSPORT` | yes | `http` |
 | `SEGNALS_MCP_PUBLIC_URL` | yes | The connector URL customers paste, with its path: `https://mcp.segnals.com/mcp`. `http` only on a loopback host |
 | `SEGNALS_RESOURCE_SECRET` | yes | The platform's `OAUTH_RESOURCE_SECRET`, 32 bytes or more. The only secret the server holds |
-| `SEGNALS_API_BASE` | no | `https://segnals.com/api` by default; `https://test.segnals.com/api` for staging, whose connector is `https://mcp-test.segnals.com/mcp` and whose sign-in is staging's own |
+| `SEGNALS_API_BASE` | no | `https://segnals.com/api` by default (override only for custom/self-hosted deployments) |
 | `PORT`, `HOST` | no | `8080` and `0.0.0.0` by default |
 | `SEGNALS_MCP_ALLOWED_ORIGINS` | no | Browser origins allowed to call it; `https://claude.ai` and the public origin by default. A request without `Origin` is served |
 | `SEGNALS_TIMEOUT_MS` | no | API timeout per attempt, `20000` by default; one retry, so a tool call stays under Cloudflare's 100 s |
@@ -84,4 +82,4 @@ hostname and to the platform's `/.well-known/oauth-authorization-server`, `/.wel
 `/api/oauth/token`, and `/api/oauth/revoke`: hosted AI clients call them from their servers (e.g., Anthropic
 `160.79.104.0/21`) and local clients (such as Claude Code or Cursor) from customers' machines.
 The bearer token is the gate, not the bot filter. Allowed OAuth client metadata hosts are configured on the platform via
-`OAUTH_CIMD_HOSTS` (default `claude.ai`). Staging acceptance and rollout steps are in SPEC 443 §§4.4–5.
+`OAUTH_CIMD_HOSTS` (default `claude.ai`).

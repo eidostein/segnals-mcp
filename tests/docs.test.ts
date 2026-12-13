@@ -41,18 +41,19 @@ function filesLacking(paths: string[], needle: string): string[] {
 }
 
 describe("Docs", () => {
-  it("names test.segnals.com as the staging address and says what staging is", () => {
-    const stagingDocs = [
+  it("keeps customer-facing docs production-only with the official hosted connector URL", () => {
+    const hostedDocs = [
+      "README.md",
       "docs/GETTING_STARTED.md",
-      "docs/CONFIGURATION.md",
       "docs/AUTHENTICATION.md",
-      "docs/TROUBLESHOOTING.md",
+      "docs/SAFETY.md",
+      "docs/HOSTED.md",
     ];
 
-    expect(filesMatching(USER_FACING, /staging\.segnals/)).toEqual([]);
-    expect(filesLacking(stagingDocs, "SEGNALS_API_BASE=https://test.segnals.com/api")).toEqual([]);
-    expect(filesLacking(stagingDocs, "Staging needs its own API key")).toEqual([]);
-    expect(filesLacking(stagingDocs, "it is not all demo")).toEqual([]);
+    expect(filesMatching(USER_FACING, /staging\.segnals/i)).toEqual([]);
+    expect(filesMatching(CURRENT_DOCS, /mcp-test\.segnals|test\.segnals\.com/i)).toEqual([]);
+    expect(filesMatching(CURRENT_DOCS, /^## Staging\b/m)).toEqual([]);
+    expect(filesLacking(hostedDocs, "https://mcp.segnals.com/mcp")).toEqual([]);
   });
 
   it("gives only the install paths that exist: the GHCR image and a build from source", () => {
