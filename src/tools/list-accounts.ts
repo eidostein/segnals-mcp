@@ -8,6 +8,8 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Account, Accounts } from "../accounts.js";
 import { SegnalsApiError } from "../errors.js";
+import type { FleetResponse } from "../types.js";
+import { mapFleetResponse } from "./fleet.js";
 import { accountRefusal, headed, ok, type ToolResult } from "./helpers.js";
 
 /** Why GET /fleet gave nothing for an account. The error texts never carry the key. */
@@ -24,7 +26,7 @@ function fleetUnavailable(error: unknown): string {
 async function describeAccount(account: Account): Promise<Record<string, unknown>> {
   const row = { label: account.label, mode: account.client.keyMode };
   try {
-    const fleet = await account.client.get<unknown>("/fleet");
+    const fleet = mapFleetResponse(await account.client.get<FleetResponse>("/fleet"));
     return { ...row, fleet };
   } catch (error) {
     return { ...row, fleet: null, fleet_unavailable: fleetUnavailable(error) };

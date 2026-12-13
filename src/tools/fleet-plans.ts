@@ -21,10 +21,14 @@ import { ok, type ToolResult } from "./helpers.js";
 
 /** The exchanges a fleet bot runs on (§3.4 `allowed_exchanges`). */
 export const PLAN_EXCHANGES = ["mt5", "bybit", "phemex"] as const;
+/** Currencies a plan item may declare a bot's trading capital in (segnals-test `plans.py`, `CAPITAL_CURRENCIES`). */
+export const CAPITAL_CURRENCIES = ["USD", "USC", "USDT", "USDC"] as const;
 /** The most items one plan holds: the API answers a longer list 400 and stores nothing. */
 export const MOST_ITEMS = 500;
 /** `bots.id` is a Postgres integer. */
 const MOST_ID = 2 ** 31 - 1;
+/** `bots.declared_capital` is Numeric(18, 2) (`plans.py`, `MOST_CAPITAL`). */
+const MOST_CAPITAL = 10 ** 15;
 
 /**
  * The `Idempotency-Key` of the apply of one plan. It is derived from the plan id alone, so a second
@@ -34,13 +38,34 @@ export function idempotencyKey(planId: string): string {
   return `segnals-mcp-apply-${planId}`;
 }
 
-const botId = z.number().int().positive().max(MOST_ID).describe("The id of a bot in this fleet (segnals_get_fleet bot_ids)");
+const botId = z
+  .number()
+  .int()
+  .positive()
+  .max(MOST_ID)
+  .describe("The id of a bot in this fleet (segnals_get_fleet bot_ids)");
 const config = z
   .record(z.string(), z.unknown())
   .describe(
     "Settings to set, nested by catalog path: { TRADING_PARAMS: { LEVERAGE: 3 } } sets TRADING_PARAMS.LEVERAGE. " +
       "Only paths segnals_get_settings_catalog lists for this engine, inside their range, with key_may_change true. " +
       "Never a credential.",
+  );
+
+const capital = z
+  .number()
+  .finite()
+  .positive()
+  .max(MOST_CAPITAL)
+  .describe(
+    "Declared trading capital for this bot (must be > 0 and above any drawdown floor). " +
+      "Used by ROI, drawdown, and cycle profit/loss guards.",
+  );
+const capitalCurrency = z
+  .enum(CAPITAL_CURRENCIES)
+  .describe(
+    "Currency of `capital`: USD or USC (for MT5 cent accounts) on MT5; USD, USDT, or USDC on Bybit/Phemex. " +
+      "Omit to inherit the bot's or account's default currency.",
   );
 
 /**
@@ -56,16 +81,35 @@ export const PLAN_ITEM = z.discriminatedUnion("action", [
       .string()
       .min(1)
       .max(64)
-      .describe("The account it trades on: one of the fleet's allowed connections (segnals_get_fleet connections[].id)"),
+      .describe(
+        "The account it trades on: one of the fleet's allowed connections (segnals_get_fleet connections[].id)",
+      ),
     name: z.string().max(100).nullable().optional().describe("The bot's name"),
     from: z
       .union([z.literal("default"), z.strictObject({ bot_id: botId })])
       .optional()
-      .describe('"default" (the engine\'s default config, the default) or { bot_id } to copy a fleet bot of the same engine'),
+      .describe(
+        '"default" (the engine\'s default config, the default) or { bot_id } to copy a fleet bot of the same engine',
+      ),
     config: config.optional(),
-    start: z.boolean().optional().describe("true to start it once created. Default false: it stays stopped"),
+    start: z
+      .boolean()
+      .optional()
+      .describe("true to start it once created. Default false: it stays stopped"),
+    capital: capital.optional(),
+    capital_currency: capitalCurrency.optional(),
   }),
-  z.strictObject({ action: z.literal("update"), bot_id: botId, config }),
+  z
+    .strictObject({
+      action: z.literal("update"),
+      bot_id: botId,
+      config: config.optional(),
+      capital: capital.optional(),
+      capital_currency: capitalCurrency.optional(),
+    })
+    .refine((item) => item.config !== undefined || item.capital !== undefined, {
+      message: "update requires config or capital",
+    }),
   z.strictObject({ action: z.literal("start"), bot_id: botId }),
   z.strictObject({ action: z.literal("stop"), bot_id: botId }),
   z.strictObject({ action: z.literal("delete"), bot_id: botId }),
@@ -183,7 +227,9 @@ function nextFor(plan: Plan, id: string): string {
 
 /** A one-line account of what applying a checked plan would do, from the plan's own counts. */
 function previewLine(plan: Plan): string {
-  const counts = (typeof plan.counts === "object" && plan.counts !== null ? plan.counts : {}) as Record<string, unknown>;
+  const counts = (
+    typeof plan.counts === "object" && plan.counts !== null ? plan.counts : {}
+  ) as Record<string, unknown>;
   const actions = ["create", "update", "start", "stop", "delete"]
     .filter((action) => count(counts[action]) > 0)
     .map((action) => `${count(counts[action])} ${action}`);
@@ -291,13 +337,15 @@ export function registerFleetPlanTools(server: McpServer, client: SegnalsClient)
   // ── segnals_plan_fleet ──
   server.tool(
     "segnals_plan_fleet",
-    `Check a plan of changes to this account's fleet. It changes no bot: the server judges every item against the settings catalog, the fleet's policy and caps, the account's bot limit and every key rule, stores the plan for 24 hours, and answers plan_id, status ("checked" or "refused"), expires_at, the counts per action, per item the diff (before → after for each changed setting), its risk and whether it is real money, the totals per account against the caps, needs_confirmation, refusals (each with the item's position, the path and a code) and warnings. Read segnals_get_settings_catalog and segnals_get_fleet first. Each item is one of: { action: "create", exchange, connection_id, name?, from?: "default" | { bot_id }, config?, start? }, { action: "update", bot_id, config }, { action: "start" | "stop" | "delete", bot_id }. Items are judged in order, so a start after an update is judged on the updated config. Plan one account per call; the plan acts only on the fleet of the key of the account you name. Then show the person the diff, and apply only a plan they approved with segnals_apply_fleet_plan. A fleet may check 30 plans an hour. Requires: a master key (manage:fleet). Example: segnals_plan_fleet({ items: [{ action: "create", exchange: "bybit", connection_id: "<id>", name: "BTC grid 1", config: { TRADING_PARAMS: { LEVERAGE: 3 } }, start: true }] })`,
+    `Check a plan of changes to this account's fleet. It changes no bot: the server judges every item against the settings catalog, the fleet's policy and caps, the account's bot limit and every key rule, stores the plan for 24 hours, and answers plan_id, status ("checked" or "refused"), expires_at, the counts per action, per item the diff (before → after for each changed setting), its risk and whether it is real money, the totals per account against the caps, needs_confirmation, refusals (each with the item's position, the path and a code) and warnings. Read segnals_get_settings_catalog and segnals_get_fleet first. Each item is one of: { action: "create", exchange, connection_id, name?, from?: "default" | { bot_id }, config?, start?, capital?, capital_currency? }, { action: "update", bot_id, config?, capital?, capital_currency? }, { action: "start" | "stop" | "delete", bot_id }. Use capital (and optional capital_currency: USD/USC on MT5, USD/USDT/USDC on crypto) to declare a bot's trading capital. Items are judged in order, so a start after an update is judged on the updated config. Plan one account per call; the plan acts only on the fleet of the key of the account you name. Then show the person the diff, and apply only a plan they approved with segnals_apply_fleet_plan. A fleet may check 30 plans an hour. Requires: a master key (manage:fleet). Example: segnals_plan_fleet({ items: [{ action: "create", exchange: "bybit", connection_id: "<id>", name: "BTC grid 1", config: { TRADING_PARAMS: { LEVERAGE: 3 } }, capital: 1000, capital_currency: "USDT", start: true }] })`,
     {
       items: z
         .array(PLAN_ITEM)
         .min(1)
         .max(MOST_ITEMS)
-        .describe(`The changes, in the order they apply: 1 to ${MOST_ITEMS}, and at most the policy's max_items_per_plan`),
+        .describe(
+          `The changes, in the order they apply: 1 to ${MOST_ITEMS}, and at most the policy's max_items_per_plan`,
+        ),
     },
     // It changes nothing on the account (§3.9): the stored plan is the check's answer, and only an apply acts on it.
     { readOnlyHint: true, destructiveHint: false, idempotentHint: false },
@@ -345,7 +393,11 @@ TWO-STEP CONFIRMATION: call without confirm to preview: it reads the stored plan
 The apply is sent once and carries an Idempotency-Key made from the plan id, so applying the same plan twice does nothing more; if Segnals does not answer, read the plan with segnals_get_fleet_plan before applying again. A plan whose bots changed since the check is refused (plan_stale) and nothing is applied. Starts are released in batches (25 a minute by default): follow them with segnals_get_fleet_plan, and never say a real-money bot started until the plan says applied. Items that need the account holder's confirmation wait for it in Settings → Bot manager; you cannot confirm them. A fleet may apply 10 plans an hour. Requires: a master key (manage:fleet). Example: segnals_apply_fleet_plan({ plan_id: "<plan_id>", confirm: true })`,
     {
       plan_id: planId,
-      confirm: z.boolean().optional().default(false).describe("Set to true to apply, after the person approved the preview"),
+      confirm: z
+        .boolean()
+        .optional()
+        .default(false)
+        .describe("Set to true to apply, after the person approved the preview"),
     },
     { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     async ({ plan_id, confirm }): Promise<ToolResult> => {
@@ -356,7 +408,9 @@ The apply is sent once and carries an Idempotency-Key made from the plan id, so 
           const checked = statusOf(plan) === "checked";
           return ok({
             action: "apply_fleet_plan",
-            preview: checked ? previewLine(plan) : `This plan is ${String(plan.status)} and cannot be applied.`,
+            preview: checked
+              ? previewLine(plan)
+              : `This plan is ${String(plan.status)} and cannot be applied.`,
             can_apply: checked,
             instruction: checked
               ? `${SHOW_IT} Only once the person approves exactly this plan, call segnals_apply_fleet_plan again with ` +

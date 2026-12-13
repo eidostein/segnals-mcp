@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SegnalsClient } from "../client.js";
 import { ScopeError, SegnalsApiError } from "../errors.js";
+import type { FleetConnection, FleetResponse, FleetSummary } from "../types.js";
 import { ok, USE_FLEET_TOOLS, type ToolResult } from "./helpers.js";
 
 /** The engines the API serves a catalog for (`GET /settings/catalog?engine=`). */
@@ -171,6 +172,34 @@ export function catalogAnswer(catalog: Catalog, paths?: string[]): Record<string
   return { ...head, returned: chosen.length, not_found: notFound, settings: chosen };
 }
 
+/** Pass through every non-sensitive `connections[]` field from `GET /fleet` without inventing absent fields. */
+function mapFleetConnection(connection: FleetConnection): FleetConnection {
+  const mapped: FleetConnection = { ...connection };
+  if (connection.name !== undefined) mapped.name = connection.name;
+  if (connection.network !== undefined) mapped.network = connection.network;
+  if (connection.currency !== undefined) mapped.currency = connection.currency;
+  if (connection.equity !== undefined) mapped.equity = connection.equity;
+  if (connection.equity_source !== undefined) mapped.equity_source = connection.equity_source;
+  if (connection.active_bots_on_connection !== undefined) {
+    mapped.active_bots_on_connection = connection.active_bots_on_connection;
+  }
+  if (connection.fleet_bots_on_connection !== undefined) {
+    mapped.fleet_bots_on_connection = connection.fleet_bots_on_connection;
+  }
+  return mapped;
+}
+
+export function mapFleetResponse(fleet: FleetResponse): FleetResponse {
+  if (!Array.isArray(fleet.fleets)) return fleet;
+  return {
+    ...fleet,
+    fleets: fleet.fleets.map((entry: FleetSummary) => ({
+      ...entry,
+      connections: Array.isArray(entry.connections) ? entry.connections.map(mapFleetConnection) : entry.connections,
+    })),
+  };
+}
+
 export function registerFleetTools(server: McpServer, client: SegnalsClient): void {
   // ── segnals_get_settings_catalog ──
   server.tool(
@@ -213,12 +242,12 @@ export function registerFleetTools(server: McpServer, client: SegnalsClient): vo
   // ── segnals_get_fleet ──
   server.tool(
     "segnals_get_fleet",
-    `This account's fleet, as its master key sees it. account: the tier, the bot limit and how many bots the account has. fleets (one, the key's own): its id; status (active; stopped_all, which still reads but starts nothing; disabled); its policy, the caps every plan must fit (max_bots, max_risk_per_bot_pct, max_total_risk_pct, the USD caps, allowed_connection_ids, allowed_exchanges, allow_real_money, confirm_every_start, max_items_per_plan, max_new_running_per_plan); bot_ids and how many run; and per allowed connection its exchange, whether it is demo, its currency and equity. Read it before you plan anything for this account, together with segnals_get_settings_catalog. It holds no email, username or billing. Requires: a master key (manage:fleet), while the server's bot manager is on. Example: segnals_get_fleet()`,
+    `This account's fleet, as its master key sees it. account: the tier, the bot limit and how many bots the account has. fleets (one, the key's own): its id; status (active; stopped_all, which still reads but starts nothing; disabled); its policy, the caps every plan must fit (max_bots, max_risk_per_bot_pct, max_total_risk_pct, the USD caps, allowed_connection_ids, allowed_exchanges, allow_real_money, confirm_every_start, max_items_per_plan, max_new_running_per_plan); bot_ids and how many run; and per allowed connection: id, name, exchange, network ("demo", "testnet", or "mainnet" for crypto; null for MT5), demo flag, real_money_reason, currency ("USD"/"USC" for MT5, "USDT" default for Bybit/Phemex), live equity, equity_source ("mt5_telemetry" for MT5, "bot_telemetry" from a running Bybit/Phemex bot, or "venue_wallet" direct cached exchange wallet read even when 0 bots run), active_bots_on_connection (running bots across the user's account on that connection, including manual bots outside the fleet, integer only), and fleet_bots_on_connection (bots belonging to this fleet on that connection). Read it before you plan anything for this account, together with segnals_get_settings_catalog. It holds no email, username, credentials, or non-fleet bot details. Requires: a master key (manage:fleet), while the server's bot manager is on. Example: segnals_get_fleet()`,
     {},
     READS,
     async (): Promise<ToolResult> => {
       try {
-        return ok(await client.get<unknown>("/fleet"));
+        return ok(mapFleetResponse(await client.get<FleetResponse>("/fleet")));
       } catch (error) {
         return fleetError(error);
       }

@@ -32,6 +32,19 @@ const SPEC_453_TOOLS = [
   "segnals_stop_all_fleet",
 ];
 
+/** The seven tools added for declared capital, MT5 pattern trading, news trading (demo), and news feeds. */
+const PARITY_TOOLS = [
+  "segnals_get_bot_capital",
+  "segnals_set_bot_capital",
+  "segnals_set_pattern_recognition",
+  "segnals_set_news_trade",
+  "segnals_set_news_filter",
+  "segnals_get_news_calendar",
+  "segnals_get_news_items",
+];
+
+const POST_0_1_1_TOOLS = [...SPEC_453_TOOLS, ...PARITY_TOOLS];
+
 async function listTools() {
   const client = new SegnalsClient({
     // A fake key made at run time, so no key-shaped literal sits in the repository.
@@ -53,7 +66,7 @@ describe("tools/list", () => {
   it("leaves the tools of 0.1.1 unchanged in name and schema (snapshot)", async () => {
     const tools = await listTools();
     const before = tools
-      .filter((tool) => !SPEC_453_TOOLS.includes(tool.name))
+      .filter((tool) => !POST_0_1_1_TOOLS.includes(tool.name))
       .map((tool) => ({ name: tool.name, inputSchema: tool.inputSchema }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -61,13 +74,15 @@ describe("tools/list", () => {
     await expect(`${JSON.stringify(before, null, 2)}\n`).toMatchFileSnapshot("./__snapshots__/tools-0.1.1.json");
   });
 
-  it("answers the 31 remaining tools of 0.1.1 plus the 8 tools of SPEC 453 (case 1)", async () => {
+  it("answers the 31 remaining tools of 0.1.1 plus the 8 SPEC 453 tools and 7 parity tools (case 1)", async () => {
     const names = (await listTools()).map((tool) => tool.name);
 
     expect(SPEC_453_TOOLS).toHaveLength(8);
-    expect(names).toHaveLength(31 + 8);
+    expect(PARITY_TOOLS).toHaveLength(7);
+    expect(names).toHaveLength(31 + 8 + 7);
     expect(names).not.toContain("segnals_get_copy_trading");
     expect(names).not.toContain("segnals_control_copy_trading");
     expect(names.filter((name) => SPEC_453_TOOLS.includes(name)).sort()).toEqual([...SPEC_453_TOOLS].sort());
+    expect(names.filter((name) => PARITY_TOOLS.includes(name)).sort()).toEqual([...PARITY_TOOLS].sort());
   });
 });

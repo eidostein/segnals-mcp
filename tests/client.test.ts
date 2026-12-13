@@ -292,6 +292,25 @@ describe("SegnalsClient", () => {
     });
   });
 
+  describe("PATCH convenience method", () => {
+    it("sends PATCH with JSON body and Content-Type header", async () => {
+      const mockFetch = vi.fn().mockResolvedValue(
+        jsonResponse(200, { msg: "Capital updated", capital: 1000, currency: "USD", required_minimum: 0 }),
+      );
+      vi.stubGlobal("fetch", mockFetch);
+
+      const client = createClient();
+      const result = await client.patch("/bots/42/capital", { capital: 1000, currency: "USD" });
+
+      expect(result).toEqual({ msg: "Capital updated", capital: 1000, currency: "USD", required_minimum: 0 });
+      const [url, options] = mockFetch.mock.calls[0];
+      expect(url).toBe("https://api.test.segnals.com/bots/42/capital");
+      expect(options.method).toBe("PATCH");
+      expect(options.headers["Content-Type"]).toBe("application/json");
+      expect(JSON.parse(options.body)).toEqual({ capital: 1000, currency: "USD" });
+    });
+  });
+
   describe("Security", () => {
     it("never includes the API key in error messages", async () => {
       const apiKey = "sk_live_supersecretkey12345";

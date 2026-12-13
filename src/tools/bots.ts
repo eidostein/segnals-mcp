@@ -1,8 +1,8 @@
 /**
- * Bots tools — list, get, logs, strategy schema, and config explanation.
+ * Bots tools — list, get, logs, strategy schema, config explanation, and declared capital.
  *
  * Tools: segnals_list_bots, segnals_get_bot, segnals_get_bot_logs,
- *        segnals_get_strategy_schema, segnals_explain_config
+ *        segnals_get_strategy_schema, segnals_explain_config, segnals_get_bot_capital
  */
 
 import { z } from "zod";
@@ -30,6 +30,11 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
           status: b.status,
           symbol: b.symbol,
           timeframe: b.timeframe,
+          ...(b.declared_capital !== undefined ? { declared_capital: b.declared_capital } : {}),
+          ...(b.declared_capital_currency !== undefined
+            ? { declared_capital_currency: b.declared_capital_currency }
+            : {}),
+          ...(b.capital_confirmed !== undefined ? { capital_confirmed: b.capital_confirmed } : {}),
         }));
         return ok({
           total: summary.length,
@@ -57,6 +62,11 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
           status: bot.status,
           symbol: bot.symbol,
           timeframe: bot.timeframe,
+          ...(bot.declared_capital !== undefined ? { declared_capital: bot.declared_capital } : {}),
+          ...(bot.declared_capital_currency !== undefined
+            ? { declared_capital_currency: bot.declared_capital_currency }
+            : {}),
+          ...(bot.capital_confirmed !== undefined ? { capital_confirmed: bot.capital_confirmed } : {}),
           config: bot.config,
         });
       } catch (error) {
@@ -139,6 +149,22 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
               : ["✅ No high-risk settings detected (checked: martingale, leverage above 10x, stop-loss)."],
           note: "This is a software analysis of the configuration. It is not financial advice. Always review settings carefully before running a bot with real funds.",
         });
+      } catch (error) {
+        return err(error);
+      }
+    },
+  );
+
+  // ── segnals_get_bot_capital ──
+  server.tool(
+    "segnals_get_bot_capital",
+    `Get a bot's declared trading capital, change history, drawdown floor, and currency options. Returns capital, currency, save_currency, currencies (MT5 cent accounts offer USD/USC), max_drawdown, max_drawdown_pct, required_minimum (2x max drawdown floor in USD; 1,000 USC = $10), segments, and works_with (account equity/sizing basis when capital is not yet declared). Use this before setting declared capital with segnals_set_bot_capital (or segnals_plan_fleet on a master key). Requires scope: read:bots. Example: segnals_get_bot_capital({ bot_id: 42 })`,
+    { bot_id: z.number().int().positive().describe("The ID of the bot to inspect declared capital for") },
+    { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    async ({ bot_id }) => {
+      try {
+        const data = await client.get<Record<string, unknown>>(`/bots/${bot_id}/capital`);
+        return ok(data);
       } catch (error) {
         return err(error);
       }
