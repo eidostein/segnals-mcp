@@ -2,34 +2,39 @@
 
 Segnals MCP supports two authentication methods that enforce the exact same permission, rate-limit, credential-isolation, and audit rules on the Segnals API:
 
-1. **Hosted OAuth 2.1 Connector (Recommended)** — zero-terminal sign-in via `https://mcp.segnals.com/mcp` (staging: `https://mcp-test.segnals.com/mcp`) for Claude (`claude.ai`), ChatGPT, Antigravity, and Cursor.
-2. **Scoped API Keys (Local stdio)** — manual keys (`sk_live_...` or `sk_test_...`) for local desktop/CLI or multi-account setups.
+1. **Hosted 2-Click Connector (`https://mcp.segnals.com/mcp`)** — zero-terminal OAuth 2.1 sign-in for **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** and **ChatGPT** (Strict Read-Only Mode by default).
+2. **Scoped API Keys (Local `stdio`)** — manual keys (`sk_live_...` or `sk_test_...`) for **Antigravity, Cursor, and other local MCP clients** (or multi-account setups).
 
 ---
 
-## Hosted OAuth 2.1 Connector (Recommended)
+## Hosted OAuth 2.1 Connector (`https://mcp.segnals.com/mcp`)
 
-The hosted connector exposes all **46 tools** over Streamable HTTP (`POST /mcp`) using **OAuth 2.1 Authorization Code + PKCE (`S256`) + Client ID Metadata Documents (CIMD)** — with no open dynamic client registration endpoint.
+The official hosted connector exposes the server over Streamable HTTP (`POST /mcp`) using **OAuth 2.1 Authorization Code + PKCE (`S256`) + Client ID Metadata Documents (CIMD)** — with no open dynamic client registration endpoint.
 
 ### Endpoints & Discovery
 
-| Environment | Hosted MCP URL | Authorization Server Issuer | Discovery Documents |
-|---|---|---|---|
-| **Production** | `https://mcp.segnals.com/mcp` | `https://segnals.com` | `https://mcp.segnals.com/.well-known/oauth-protected-resource/mcp` (RFC 9728) · `https://segnals.com/.well-known/oauth-authorization-server` (RFC 8414) |
-| **Staging** | `https://mcp-test.segnals.com/mcp` | `https://test.segnals.com` | `https://mcp-test.segnals.com/.well-known/oauth-protected-resource/mcp` (RFC 9728) · `https://test.segnals.com/.well-known/oauth-authorization-server` (RFC 8414) |
+| Field | Value |
+|---|---|
+| **Hosted MCP URL** | `https://mcp.segnals.com/mcp` |
+| **Authorization Server Issuer** | `https://segnals.com` |
+| **Protected Resource Metadata (RFC 9728)** | `https://mcp.segnals.com/.well-known/oauth-protected-resource/mcp` |
+| **Authorization Server Metadata (RFC 8414)** | `https://segnals.com/.well-known/oauth-authorization-server` |
 
-Supported clients include **Claude (`claude.ai`)**, **ChatGPT**, **Antigravity**, and **Cursor** (plus any OAuth-capable MCP client whose metadata host is enabled in `OAUTH_CIMD_HOSTS`, default `claude.ai`).
+Supported hosted clients are **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** and **ChatGPT** (plus any OAuth-capable MCP client whose metadata host is enabled in `OAUTH_CIMD_HOSTS`). For **Antigravity, Cursor, and other local MCP clients**, use local `stdio` with a scoped API key below.
 
 ### Consent Page (`/oauth/authorize`)
 
-When you connect an AI assistant to `https://mcp.segnals.com/mcp`:
+When you connect Claude or ChatGPT to `https://mcp.segnals.com/mcp`:
 
 1. **Sign-in preservation:** If you are not signed in to Segnals, `/oauth/authorize` redirects to `/sign-in` and returns to the exact authorization request with all parameters intact.
 2. **Client & destination verification:** The page displays the client's name, redirect destination host, and your signed-in Segnals account, plus a warning to approve only requests you started in your own AI app a moment ago. It refuses to render inside an embedded frame (clickjacking guard).
-3. **Grouped permissions (read-only default):** Only scopes allowed by the deployment (`OAUTH_CONNECTOR_SCOPES`) are displayed, grouped into **Read**, **Change**, and **Control**:
-   - **Read (5 scopes, ticked by default — production launch default):** `read:account`, `read:stats`, `read:bots`, `read:marketplace`, `read:news`.
-   - **Change (opt-in only when enabled):** `write:bots`, `write:strategies`, `write:marketplace`, `manage:notifications`.
-   - **Control (opt-in only when enabled):** `control:bots`.
+3. **Strict Read-Only Mode by default:** The hosted connector grants only the **5 read-only permissions** right now:
+   - `read:account` — account profile, subscription plan, and bot limits (never passwords or secrets)
+   - `read:stats` — performance metrics, PnL, win rate, drawdown, and trade history
+   - `read:bots` — your bots, live status, strategy configs, and execution logs
+   - `read:marketplace` — browse published strategies and performance metrics
+   - `read:news` — live economic calendar events, release actuals, and market news
+   - **Locked off by default on the hosted connector:** `write:*` (`write:bots`, `write:strategies`, `write:marketplace`), `manage:notifications`, and `control:bots` (creating, editing, deleting, starting, stopping, or restarting bots).
    - `read:knowledge` and master-only `manage:fleet` are excluded from hosted connector scopes.
 4. **Bot access scope:** Choose **Demo bots only** (`test`, default) or **All my bots** (`live`).
 5. **Fixed at approval:** Click **Allow** or **Cancel**. Scopes cannot be widened in place — to change permissions, disconnect and reconnect.
@@ -38,7 +43,7 @@ When you connect an AI assistant to `https://mcp.segnals.com/mcp`:
 
 - **256-bit random tokens, SHA-256 hashed at rest:** Authorization codes live **60 seconds** (single-use); access tokens (`sgc_at_...`) live **1 hour**; rotating single-use refresh tokens (`sgc_rt_...`) live **60 days**. Reusing a code or reusing a refresh token past the 60-second multi-surface grace window revokes the entire connection automatically.
 - **Hosted server holds no user keys or refresh tokens:** On each MCP call, the hosted server introspects the bearer access token with Segnals (`POST /api/oauth/introspect`) and receives a derived short-lived upstream credential (`sk_test_...` or `sk_live_...`, cached up to 60 seconds and never past token expiry). That upstream credential runs through the exact same API-key guard (`resolve_api_key`) as manual keys.
-- **Zero-credential & no-withdrawal guarantee:** A hosted connection never exposes, reads, or writes exchange API secrets or MT5 passwords, never accepts withdrawal scopes, and cannot reach `/api/oauth/*`, admin, or password/email routes.
+- **Zero-credential & no-withdrawal guarantee (strictly impossible by design):** A hosted connection or API key never moves or withdraws funds, never exposes, reads, or writes exchange API secrets or MT5 passwords, and cannot reach `/api/oauth/*`, billing, admin, or password/email routes.
 - **Connection limit:** Up to **10 active OAuth connections** per user (counted separately from the 10 manual API keys).
 
 ### Instant Disconnect & Revocation
@@ -56,7 +61,7 @@ Removing the connector inside your AI client also ends the connection if the cli
 
 For local stdio deployments (Docker or build from source), Segnals MCP uses personal API keys. Keys are:
 
-- **Format:** `sk_live_<random>` or `sk_test_<random>`. The prefix is the mode picked when the key was created; it does not choose the server (see [Staging](#staging))
+- **Format:** `sk_live_<random>` or `sk_test_<random>`. The prefix is the bot access mode (`live` for all bots, `test` for demo bots only) picked when the key was created.
 - **Shown once:** Copy immediately when created — you can't retrieve it later
 - **Stored securely:** Only the SHA-256 hash is stored server-side
 - **Revocable:** Revoke any key instantly from the dashboard
@@ -183,21 +188,4 @@ If you suspect unauthorized use of a **hosted OAuth connection**:
 2. **Check audit logs** in your dashboard to review any activity under that connection
 3. Reconnect only from your own AI client when ready
 
-> ⚠️ API keys and authorized OAuth connections can read your account data and (when granted write/control scopes) manage your bots. Treat a leak as a security incident and act immediately.
-
----
-
-## Staging
-
-For the **hosted connector**, staging uses `https://mcp-test.segnals.com/mcp` (authorizing against `https://test.segnals.com`).
-
-For **local stdio**, `SEGNALS_API_BASE` chooses the server; the key's prefix does not. To use Segnals' staging
-environment instead of production:
-
-```bash
-export SEGNALS_API_KEY=sk_live_your_staging_key
-export SEGNALS_API_BASE=https://test.segnals.com/api
-```
-
-Staging needs its own API key, created on test.segnals.com, and it is not all demo: some
-accounts there trade real money. Treat a staging key like a production key.
+> ⚠️ API keys and authorized OAuth connections can read your account data and (on local API keys granted write/control scopes) manage your bots. Treat a leak as a security incident and act immediately.

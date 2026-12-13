@@ -1,7 +1,16 @@
 # Configuration
 
-Copy-paste configs for each MCP client. Always use environment variables for your API
-key — **never embed secrets directly in config files.**
+Choose the right connection method for your AI client:
+
+| Client | Recommended Setup | Connection |
+|---|---|---|
+| **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** | Hosted 2-Click Connector | `https://mcp.segnals.com/mcp` (no terminal, no config file, no manual API key) |
+| **ChatGPT** | Hosted 2-Click Connector | `https://mcp.segnals.com/mcp` (no terminal, no config file, no manual API key) |
+| **Antigravity, Cursor, and other local MCP clients** | Local `stdio` (Docker or local build) | `ghcr.io/eidostein/segnals-mcp:latest` or `node dist/index.js` + scoped API key from **Settings → API Keys** |
+
+For **Claude** and **ChatGPT**, use the Hosted 2-Click Connector (`https://mcp.segnals.com/mcp`) — see [Getting Started](GETTING_STARTED.md).
+
+The copy-paste configs below are for **local `stdio` clients** (**Antigravity, Cursor**, Windsurf, Copilot, and optional local mode for Claude Desktop/Code or multi-account setups). Always use environment variables for your API key — **never embed secrets directly in config files.**
 
 The server is not published to npm. Every config below runs the Docker image published on
 GHCR, `ghcr.io/eidostein/segnals-mcp`; to run a build from source instead, see
@@ -10,7 +19,32 @@ last release.
 
 ---
 
-## Claude Desktop
+## Antigravity
+
+Open **MCP Servers → Manage MCP Servers → View raw config** and add to `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "segnals": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "-e", "SEGNALS_API_KEY", "ghcr.io/eidostein/segnals-mcp:latest"],
+      "env": {
+        "SEGNALS_API_KEY": "${env:SEGNALS_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+Then export your scoped API key from **Settings → API Keys** in your shell before launching:
+```bash
+export SEGNALS_API_KEY=sk_live_your_key_here
+```
+
+---
+
+## Claude Desktop (Optional Local `stdio` Mode)
 
 Add to `claude_desktop_config.json` (Settings → Developer → Edit Config):
 
@@ -205,29 +239,12 @@ What changes for the agent:
 |----------|----------|---------|-------------|
 | `SEGNALS_API_KEY` | **Yes**, unless `SEGNALS_ACCOUNTS_FILE` is set | — | Your Segnals API key (`sk_live_*` or `sk_test_*`); one account, labelled `default` |
 | `SEGNALS_ACCOUNTS_FILE` | No | — | Instead of `SEGNALS_API_KEY`: the path of a JSON file of labelled keys, one per account, readable by you only ([Several accounts](#several-accounts)) |
-| `SEGNALS_API_BASE` | No | `https://segnals.com/api` | API base URL (override to use staging) |
+| `SEGNALS_API_BASE` | No | `https://segnals.com/api` | API base URL (leave default for segnals.com) |
 | `SEGNALS_TIMEOUT_MS` | No | `30000` | HTTP request timeout in milliseconds |
 | `SEGNALS_MAX_RETRIES` | No | `3` | Max retry attempts on 5xx server errors |
 
 With Docker, each variable you set needs its own `-e NAME` in the `docker run` arguments,
 or the container does not see it.
-
----
-
-## Staging
-
-`SEGNALS_API_BASE` chooses the server; the key's prefix does not. To use Segnals' staging
-environment instead of production:
-
-```bash
-export SEGNALS_API_KEY=sk_live_your_staging_key
-export SEGNALS_API_BASE=https://test.segnals.com/api
-```
-
-With Docker, add `-e SEGNALS_API_BASE` next to `-e SEGNALS_API_KEY`.
-
-Staging needs its own API key, created on test.segnals.com, and it is not all demo: some
-accounts there trade real money. Treat a staging key like a production key.
 
 ---
 

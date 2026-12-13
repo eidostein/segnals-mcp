@@ -1,6 +1,18 @@
 # Troubleshooting
 
-## Common Errors
+## Hosted Connector Issues (`https://mcp.segnals.com/mcp`)
+
+### Connection stopped working or shows Unauthorized
+- You may have clicked **Disconnect** in **Settings → API Keys → Connected Apps**, or your sign-in session expired.
+- **Fix:** Reconnect `https://mcp.segnals.com/mcp` in Claude or ChatGPT and click **Allow** on Segnals.
+
+### Write or bot-control action refused on the Hosted Connector
+- The official hosted connector (`https://mcp.segnals.com/mcp`) runs in **Strict Read-Only Mode** by default (`read:account`, `read:stats`, `read:bots`, `read:marketplace`, `read:news`). `write:*` and `control:bots` are locked off by default.
+- **Fix:** For creating, editing, starting, or stopping bots with two-step confirmation gates, connect over local `stdio` with a scoped API key from **Settings → API Keys** (see [CONFIGURATION.md](CONFIGURATION.md)).
+
+---
+
+## Common Errors (Local `stdio` & API Keys)
 
 ### "No SEGNALS_API_KEY found"
 
@@ -24,9 +36,7 @@ The API key was rejected by the server.
 - Key was revoked or rotated
 - Key has expired (if an expiry was set)
 - Key was copied incorrectly (missing characters)
-- Key was created on one server and used against another: a key from segnals.com does
-  not work on staging, and a staging key does not work on segnals.com (see
-  [Staging](#staging))
+- Key belongs to a different account or was entered with extra whitespace
 
 **Fix:**
 1. Go to [segnals.com](https://segnals.com) → Settings → API Keys
@@ -143,26 +153,6 @@ If a bot stays in `starting` or `warming_up` for more than 2 minutes:
 1. Check the bot logs: `segnals_get_bot_logs({ bot_id: X })`
 2. Try stopping and restarting: `segnals_stop_bot` → `segnals_start_bot`
 3. Verify your exchange connection at Settings → Connections
-
----
-
-## Staging
-
-`SEGNALS_API_BASE` chooses the server; the key's prefix does not. To use Segnals' staging
-environment instead of production:
-
-```bash
-export SEGNALS_API_KEY=sk_live_your_staging_key
-export SEGNALS_API_BASE=https://test.segnals.com/api
-```
-
-Staging needs its own API key, created on test.segnals.com, and it is not all demo: some
-accounts there trade real money. Treat a staging key like a production key.
-
-Common staging issues:
-- **401 with a key that works on segnals.com** — staging has its own accounts and keys
-- **Data doesn't match production** — staging has separate data
-- **The container ignores the base URL** — with Docker, pass `-e SEGNALS_API_BASE` too
 
 ---
 
