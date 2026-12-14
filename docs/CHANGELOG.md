@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-14
+
+### Added
+- Complete MCP tool annotations (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) across all 46 tools, verified by `tests/tools-list.test.ts` (#17)
+- Official MCP Registry manifest (`server.json`, schema `2025-12-11`), `Dockerfile` OCI label `io.modelcontextprotocol.server.name="io.github.eidostein/segnals-mcp"`, and `package.json` `mcpName` (#17)
+- Google Antigravity plugin package under `antigravity-plugin/` (`plugin.json`, `mcp_config.json`, bundled `assets/logo.png`, `skills/fleet-health-audit/SKILL.md`, `skills/strategy-performance-review/SKILL.md`) (#17)
+- Community directory manifests `glama.json` and `smithery.yaml` (#17)
+
+### Changed
+- Rewrote public documentation in plain product language and enforced production-only hosted connector docs (#15, #16)
+
 ## [0.3.0] — 2026-12-13
 
 ### Added
