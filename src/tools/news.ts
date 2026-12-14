@@ -21,6 +21,13 @@ export function registerNewsTools(server: McpServer, client: SegnalsClient): voi
     "segnals_get_news",
     `Get the latest market news and events from the Segnals newsfeed. Use this to stay informed about market-moving events that may affect trading strategies. Requires scope: read:news. Example: segnals_get_news()`,
     {},
+    {
+      title: "Get Market Newsfeed",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       try {
         // The blueprint is mounted at /api/newsfeed and its own route is /newsfeed.
@@ -56,7 +63,13 @@ export function registerNewsTools(server: McpServer, client: SegnalsClient): voi
         .optional()
         .describe("Window in hours from now (1 to 168, default 72)."),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    {
+      title: "Get Economic Calendar",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ currencies, impact, hours }) => {
       try {
         const params: Record<string, string | number | boolean | undefined> = {};
@@ -103,7 +116,13 @@ export function registerNewsTools(server: McpServer, client: SegnalsClient): voi
         .optional()
         .describe("Maximum number of items to return (1 to 500, default 100)."),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    {
+      title: "Get News Intake Items",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ source, since, limit }) => {
       try {
         const params: Record<string, string | number | boolean | undefined> = {};

@@ -65,6 +65,13 @@ IMPORTANT: Never include exchange API keys/secrets in the config.`,
         ),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
+    {
+      title: "Create Trading Strategy",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     async ({ exchange, name, config, confirm }) => {
       try {
         // Always check for forbidden keys
@@ -164,6 +171,13 @@ All gates share INDICATOR_FILTER.TIMEFRAME (default "D"); change it with segnals
         .record(z.string(), z.unknown())
         .optional()
         .describe("Gate parameters, e.g. { period: 14, min: 25 } for adx. Keys are case-insensitive."),
+    },
+    {
+      title: "Configure Indicator Filter",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
     async ({ bot_id, filter_type, enabled, params }) => {
       try {

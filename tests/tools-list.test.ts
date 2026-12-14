@@ -19,6 +19,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Accounts } from "../src/accounts.js";
 import { SegnalsClient } from "../src/client.js";
 import { registerAllTools } from "../src/tools/index.js";
+import { TOOL_CATALOG } from "../src/tools/meta.js";
 
 /** The eight tools SPEC 453 §3.9 adds to the tools of 0.1.1. */
 const SPEC_453_TOOLS = [
@@ -84,5 +85,32 @@ describe("tools/list", () => {
     expect(names).not.toContain("segnals_control_copy_trading");
     expect(names.filter((name) => SPEC_453_TOOLS.includes(name)).sort()).toEqual([...SPEC_453_TOOLS].sort());
     expect(names.filter((name) => PARITY_TOOLS.includes(name)).sort()).toEqual([...PARITY_TOOLS].sort());
+  });
+
+  it("exposes complete MCP tool annotations (title, readOnlyHint, destructiveHint, idempotentHint, openWorldHint) on all 46 tools", async () => {
+    const tools = await listTools();
+    const catalogByName = new Map(TOOL_CATALOG.map((entry) => [entry.name, entry]));
+
+    expect(tools).toHaveLength(TOOL_CATALOG.length);
+
+    for (const tool of tools) {
+      const ann = tool.annotations;
+      expect(ann, `${tool.name} missing annotations`).toBeDefined();
+      expect(typeof ann?.title, `${tool.name} missing title`).toBe("string");
+      expect(ann?.title?.trim().length, `${tool.name} empty title`).toBeGreaterThan(0);
+      expect(typeof ann?.readOnlyHint, `${tool.name} missing readOnlyHint`).toBe("boolean");
+      expect(typeof ann?.destructiveHint, `${tool.name} missing destructiveHint`).toBe("boolean");
+      expect(typeof ann?.idempotentHint, `${tool.name} missing idempotentHint`).toBe("boolean");
+      expect(typeof ann?.openWorldHint, `${tool.name} missing openWorldHint`).toBe("boolean");
+
+      const entry = catalogByName.get(tool.name);
+      expect(entry, `${tool.name} missing from TOOL_CATALOG`).toBeDefined();
+      if (entry?.type === "read") {
+        expect(ann?.readOnlyHint, `${tool.name} should be readOnlyHint=true`).toBe(true);
+        expect(ann?.destructiveHint, `${tool.name} should be destructiveHint=false`).toBe(false);
+      } else {
+        expect(ann?.readOnlyHint, `${tool.name} should be readOnlyHint=false`).toBe(false);
+      }
+    }
   });
 });

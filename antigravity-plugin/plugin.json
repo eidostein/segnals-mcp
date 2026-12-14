@@ -1,0 +1,31 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "segnals",
+  "displayName": "Segnals",
+  "version": "0.3.0",
+  "description": "Connect AI agents to Segnals algorithmic trading bots, performance analytics, strategy marketplace, and economic calendar news via MCP.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Verify my Segnals connection and run a full fleet health and risk audit across all my bots.",
+    "Review my 30-day trading performance, identify the highest-drawdown bot, and inspect its recent logs.",
+    "Show high-impact economic calendar releases for the next 48 hours and check which of my MT5 bots are exposed."
+  ],
+  "author": {
+    "name": "Segnals",
+    "email": "support@segnals.com",
+    "url": "https://segnals.com"
+  },
+  "homepage": "https://segnals.com",
+  "repository": "https://github.com/eidostein/segnals-mcp",
+  "license": "MIT",
+  "keywords": [
+    "segnals",
+    "trading",
+    "algorithmic-trading",
+    "forex",
+    "crypto",
+    "mt5",
+    "bybit",
+    "mcp"
+  ]
+}

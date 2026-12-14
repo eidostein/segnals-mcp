@@ -29,6 +29,13 @@ The buyer risk disclaimer is required — the agent must present the disclaimer 
       listing_id: z.union([z.string(), z.number()]).describe("Marketplace listing ID to copy"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
+    {
+      title: "Copy Marketplace Strategy",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     async ({ listing_id, confirm }) => {
       try {
         if (!confirm) {
@@ -137,6 +144,13 @@ Seller terms acceptance is required.`,
       description: z.string().min(1).max(2000).describe("Listing description"),
       price_usd: z.number().min(0).describe("Price in USD (0 = free)"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
+    },
+    {
+      title: "Publish Marketplace Listing",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
     },
     async ({ source_bot_id, title, description, price_usd, confirm }) => {
       try {

@@ -16,6 +16,13 @@ export function registerNotificationTools(server: McpServer, client: SegnalsClie
     "segnals_get_notifications",
     `Get your notification preferences: daily reports, performance alerts, weekly summaries, and system reminders. Use this to review current notification settings before updating them. Requires scope: manage:notifications. Example: segnals_get_notifications()`,
     {},
+    {
+      title: "Get Notification Preferences",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       try {
         const data = await client.get<{ preferences: NotificationPreferences }>(
@@ -41,6 +48,13 @@ Valid keys: system_reminders, daily_report, performance_alerts, weekly_summary, 
         "daily_report ({ enabled, hour_utc }), performance_alerts ({ enabled, threshold_pnl_usd }), " +
         "weekly_summary ({ enabled, day, hour_utc }), custom_alerts",
       ),
+    },
+    {
+      title: "Update Notification Preferences",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
     async ({ preferences }) => {
       try {

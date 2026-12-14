@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.eidostein/segnals-mcp",
+  "title": "Segnals",
+  "description": "Connect AI agents to Segnals trading bots, live performance analytics, marketplace, and market news.",
+  "version": "0.3.0",
+  "websiteUrl": "https://segnals.com",
+  "icons": [
+    {
+      "src": "https://segnals.com/images/pwa-icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    },
+    {
+      "src": "https://segnals.com/images/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/eidostein/segnals-mcp",
+    "source": "github",
+    "id": "1261958448"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.segnals.com/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/eidostein/segnals-mcp:0.3.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SEGNALS_API_KEY",
+          "description": "Scoped Segnals Developer API key (sk_live_... or sk_test_...) generated in Settings -> API Keys.",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

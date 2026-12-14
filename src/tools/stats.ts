@@ -90,6 +90,13 @@ export function registerStatsTools(server: McpServer, client: SegnalsClient): vo
     "segnals_get_dashboard",
     `Get the trading dashboard overview for a period: total PnL, win rate and trade count of that period, the equity curve, plus the current bot counts and the 10 latest trades (those two are not limited to the period). ${PERIOD_HELP} Requires scope: read:stats. Example: segnals_get_dashboard({ timeframe: "30d" })`,
     periodShape,
+    {
+      title: "Get Trading Dashboard",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async (args: PeriodArgs) => {
       try {
         const params = periodParams(args);
@@ -106,6 +113,13 @@ export function registerStatsTools(server: McpServer, client: SegnalsClient): vo
     "segnals_get_pnl_summary",
     `Get the PnL (profit and loss) summary for a period: total PnL, win rate and trade count of that period, plus the current bot counts. ${PERIOD_HELP} Requires scope: read:stats. Example: segnals_get_pnl_summary({ timeframe: "30d" })`,
     periodShape,
+    {
+      title: "Get PnL Summary",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async (args: PeriodArgs) => {
       try {
         const params = periodParams(args);
@@ -129,6 +143,13 @@ export function registerStatsTools(server: McpServer, client: SegnalsClient): vo
     "segnals_get_bot_performance",
     `Get detailed performance metrics for a specific bot: net PnL, win rate, total trades, drawdown, and more. Use this to analyze how well a particular bot is performing. Requires scope: read:stats. Example: segnals_get_bot_performance({ bot_id: 42 })`,
     { bot_id: z.number().int().positive().describe("The ID of the bot to get performance for") },
+    {
+      title: "Get Bot Performance",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id }) => {
       try {
         const data = await client.get<BotPerformance>(`/bots/${bot_id}/performance`);
@@ -163,6 +184,13 @@ export function registerStatsTools(server: McpServer, client: SegnalsClient): vo
         .min(0)
         .optional()
         .describe("Offset for pagination"),
+    },
+    {
+      title: "Get Trade History",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
     async ({ bot_id, limit, offset }) => {
       try {
