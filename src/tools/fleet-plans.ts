@@ -348,7 +348,13 @@ export function registerFleetPlanTools(server: McpServer, client: SegnalsClient)
         ),
     },
     // It changes nothing on the account (§3.9): the stored plan is the check's answer, and only an apply acts on it.
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: false },
+    {
+      title: "Check Fleet Change Plan",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     async ({ items }): Promise<ToolResult> => {
       const credentials = credentialPaths(items, "items");
       if (credentials.length > 0) {
@@ -373,7 +379,13 @@ export function registerFleetPlanTools(server: McpServer, client: SegnalsClient)
     "segnals_get_fleet_plan",
     `Read one plan of this account's fleet: its status (checked, refused, applying, applied, applied_with_errors, awaiting_confirmation, failed, cancelled, declined, expired), expires_at, the counts, every item with its diff, risk and present status, the totals against the caps and the refusals. Use it to show the person a plan again, and after segnals_apply_fleet_plan to follow it: starts are released in batches, so read it until it says applied. Never say a real-money bot started until the plan says applied. Requires: a master key (manage:fleet). Example: segnals_get_fleet_plan({ plan_id: "<plan_id>" })`,
     { plan_id: planId },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    {
+      title: "Get Fleet Change Plan",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ plan_id }): Promise<ToolResult> => {
       try {
         const plan = await client.get<Plan>(`/fleet/plans/${encodeURIComponent(plan_id)}`);
@@ -399,7 +411,13 @@ The apply is sent once and carries an Idempotency-Key made from the plan id, so 
         .default(false)
         .describe("Set to true to apply, after the person approved the preview"),
     },
-    { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    {
+      title: "Apply Fleet Change Plan",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ plan_id, confirm }): Promise<ToolResult> => {
       const path = `/fleet/plans/${encodeURIComponent(plan_id)}`;
       if (!confirm) {
@@ -446,7 +464,13 @@ The apply is sent once and carries an Idempotency-Key made from the plan id, so 
     "segnals_stop_all_fleet",
     `Stop every running, starting or warming-up bot of this account's fleet at once, through the same stop as the dashboard's Stop, and cancel the fleet's plans not yet applied. No preview: it only reduces risk, so use it at once when the person asks to stop everything or something is going wrong. Bots outside the fleet are not touched. With this key, a protected bot, and for a test key a real-money bot, is skipped and named in the answer: tell the person those still run. Open positions are handled as the dashboard's Stop handles them. Afterwards the fleet is stopped_all: every plan that starts a bot is refused until the account holder resumes the fleet in Settings → Bot manager. You cannot resume it. A fleet may stop all 3 times an hour. If Segnals does not answer, read segnals_get_fleet; send it again only if the status is not stopped_all. Requires: a master key (manage:fleet). Example: segnals_stop_all_fleet()`,
     {},
-    { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    {
+      title: "Stop All Fleet Bots",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async (): Promise<ToolResult> => {
       try {
         // Sent once: a fleet may stop all 3 times an hour, and a resend after a timeout would spend that.

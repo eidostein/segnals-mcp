@@ -24,7 +24,12 @@ export const REPORT_PERIODS = ["24h", "7d", "30d"] as const;
 const DEFAULT_REPORT_PERIOD = "7d";
 
 /** What every fleet read is: it reads, and changes nothing. */
-const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
+const READS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
 
 const MASTER_KEY_HINT =
   "Only a master key reads the fleet and its report. The account holder creates one in Settings → Bot manager " +
@@ -218,7 +223,7 @@ export function registerFleetTools(server: McpServer, client: SegnalsClient): vo
           "Only these settings: a full path (TRADING_PARAMS.LEVERAGE) or a block (MARTINGALE). Leave it out for every setting.",
         ),
     },
-    READS,
+    { title: "Get Engine Settings Catalog", ...READS },
     async ({ engine, paths }): Promise<ToolResult> => {
       try {
         const catalog = await client.get<Catalog>("/settings/catalog", { engine });
@@ -244,7 +249,7 @@ export function registerFleetTools(server: McpServer, client: SegnalsClient): vo
     "segnals_get_fleet",
     `This account's fleet, as its master key sees it. account: the tier, the bot limit and how many bots the account has. fleets (one, the key's own): its id; status (active; stopped_all, which still reads but starts nothing; disabled); its policy, the caps every plan must fit (max_bots, max_risk_per_bot_pct, max_total_risk_pct, the USD caps, allowed_connection_ids, allowed_exchanges, allow_real_money, confirm_every_start, max_items_per_plan, max_new_running_per_plan); bot_ids and how many run; and per allowed connection: id, name, exchange, network ("demo", "testnet", or "mainnet" for crypto; null for MT5), demo flag, real_money_reason, currency ("USD"/"USC" for MT5, "USDT" default for Bybit/Phemex), live equity, equity_source ("mt5_telemetry" for MT5, "bot_telemetry" from a running Bybit/Phemex bot, or "venue_wallet" direct cached exchange wallet read even when 0 bots run), active_bots_on_connection (running bots across the user's account on that connection, including manual bots outside the fleet, integer only), and fleet_bots_on_connection (bots belonging to this fleet on that connection). Read it before you plan anything for this account, together with segnals_get_settings_catalog. It holds no email, username, credentials, or non-fleet bot details. Requires: a master key (manage:fleet), while the server's bot manager is on. Example: segnals_get_fleet()`,
     {},
-    READS,
+    { title: "Get Managed Fleet", ...READS },
     async (): Promise<ToolResult> => {
       try {
         return ok(mapFleetResponse(await client.get<FleetResponse>("/fleet")));
@@ -264,7 +269,7 @@ export function registerFleetTools(server: McpServer, client: SegnalsClient): vo
         .optional()
         .describe('The period: "24h", "7d" (default) or "30d"'),
     },
-    READS,
+    { title: "Get Fleet Performance Report", ...READS },
     async ({ period }): Promise<ToolResult> => {
       try {
         return ok(await client.get<unknown>("/fleet/report", { period: period ?? DEFAULT_REPORT_PERIOD }));

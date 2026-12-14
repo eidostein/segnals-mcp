@@ -1,0 +1,22 @@
+# Smithery configuration: https://smithery.ai/docs/config#smitheryyaml
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    required:
+      - segnalsApiKey
+    properties:
+      segnalsApiKey:
+        type: string
+        title: Segnals API Key
+        description: Scoped Segnals Developer API key (sk_live_... or sk_test_...) from Settings -> API Keys.
+  commandFunction: |-
+    (config) => ({
+      command: "node",
+      args: ["dist/index.js"],
+      env: {
+        SEGNALS_API_KEY: config.segnalsApiKey,
+      },
+    })
+  exampleConfig:
+    segnalsApiKey: "sk_test_replace_with_your_scoped_key"

@@ -53,6 +53,19 @@ describe("Release", () => {
       packages: Record<string, { version: string }>;
     };
 
+    const serverManifest = JSON.parse(read("server.json")) as {
+      name: string;
+      description: string;
+      version: string;
+      remotes: Array<{ type: string; url: string }>;
+      packages: Array<{ registryType: string; identifier: string }>;
+    };
+    const agyPlugin = JSON.parse(read("antigravity-plugin/plugin.json")) as {
+      name: string;
+      version: string;
+      suggestedPrompts: string[];
+    };
+
     expect(version).toMatch(/^\d+\.\d+\.\d+$/);
     expect({
       lock: lock.version,
@@ -61,6 +74,9 @@ describe("Release", () => {
       capabilities: firstMatch("src/tools/meta.ts", /version: "([^"]+)"/),
       imageLabel: firstMatch("Dockerfile", /org\.opencontainers\.image\.version="([^"]+)"/),
       changelog: firstMatch("docs/CHANGELOG.md", /^## \[(\d+\.\d+\.\d+)\]/m),
+      serverJson: serverManifest.version,
+      serverJsonOci: serverManifest.packages[0]?.identifier,
+      agyPlugin: agyPlugin.version,
     }).toEqual({
       lock: version,
       lockRoot: version,
@@ -68,6 +84,21 @@ describe("Release", () => {
       capabilities: version,
       imageLabel: version,
       changelog: version,
+      serverJson: version,
+      serverJsonOci: `ghcr.io/eidostein/segnals-mcp:${version}`,
+      agyPlugin: version,
     });
+
+    // Official MCP Registry & Antigravity schema guardrails
+    expect(serverManifest.description.length).toBeLessThanOrEqual(100);
+    expect(serverManifest.remotes).toContainEqual({
+      type: "streamable-http",
+      url: "https://mcp.segnals.com/mcp",
+    });
+    expect(firstMatch("Dockerfile", /io\.modelcontextprotocol\.server\.name="([^"]+)"/)).toBe(
+      serverManifest.name,
+    );
+    expect(agyPlugin.suggestedPrompts.length).toBeGreaterThanOrEqual(1);
+    expect(agyPlugin.suggestedPrompts.length).toBeLessThanOrEqual(3);
   });
 });

@@ -18,6 +18,13 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
     "segnals_list_bots",
     `List all trading bots on the user's account with their ID, name, exchange, status, and symbol. Use this to get an overview of all configured bots. Requires scope: read:bots. Example: segnals_list_bots()`,
     {},
+    {
+      title: "List Trading Bots",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       try {
         const data = await client.get<{ bots: BotSummary[] } | BotSummary[]>("/bots/");
@@ -51,6 +58,13 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
     "segnals_get_bot",
     `Get the full configuration and status of a specific bot by its ID. Returns the bot's name, exchange, symbol, status, and complete config object. Use this to inspect a bot's settings in detail. Requires scope: read:bots. Example: segnals_get_bot({ bot_id: 42 })`,
     { bot_id: z.number().int().positive().describe("The ID of the bot to retrieve") },
+    {
+      title: "Get Bot Configuration",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id }) => {
       try {
         const data = await client.get<{ bot: BotDetail } | BotDetail>(`/bots/${bot_id}`);
@@ -89,6 +103,13 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
         .optional()
         .describe("Maximum number of log entries (default 50)"),
     },
+    {
+      title: "Get Bot Execution Logs",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id, limit }) => {
       try {
         const params: Record<string, string | number | boolean | undefined> = {};
@@ -107,6 +128,13 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
     "segnals_get_strategy_schema",
     `Get the configuration schema for a bot, showing all available settings, their types, defaults, and valid ranges. Use this to understand what parameters can be configured before creating or updating a bot. Requires scope: read:bots. Example: segnals_get_strategy_schema({ bot_id: 42 })`,
     { bot_id: z.number().int().positive().describe("The ID of the bot to get the schema for") },
+    {
+      title: "Get Strategy Schema",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id }) => {
       try {
         const data = await client.get<{ bot: BotDetail } | BotDetail>(`/bots/${bot_id}`);
@@ -129,6 +157,13 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
     "segnals_explain_config",
     `Review a bot's current configuration for risk. Returns the config together with warnings for three settings: martingale enabled (MARTINGALE.ENABLED), leverage above 10x (TRADING_PARAMS.LEVERAGE), and a stop-loss that is missing or 0 (STOP_LOSS.VALUE_PCT). Use this to review a bot's setup before starting it. Requires scope: read:bots. Example: segnals_explain_config({ bot_id: 42 })`,
     { bot_id: z.number().int().positive().describe("The ID of the bot to explain") },
+    {
+      title: "Analyze Bot Risk Configuration",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id }) => {
       try {
         const data = await client.get<{ bot: BotDetail } | BotDetail>(`/bots/${bot_id}`);
@@ -160,7 +195,13 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
     "segnals_get_bot_capital",
     `Get a bot's declared trading capital, change history, drawdown floor, and currency options. Returns capital, currency, save_currency, currencies (MT5 cent accounts offer USD/USC), max_drawdown, max_drawdown_pct, required_minimum (2x max drawdown floor in USD; 1,000 USC = $10), segments, and works_with (account equity/sizing basis when capital is not yet declared). Use this before setting declared capital with segnals_set_bot_capital (or segnals_plan_fleet on a master key). Requires scope: read:bots. Example: segnals_get_bot_capital({ bot_id: 42 })`,
     { bot_id: z.number().int().positive().describe("The ID of the bot to inspect declared capital for") },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    {
+      title: "Get Bot Declared Capital",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id }) => {
       try {
         const data = await client.get<Record<string, unknown>>(`/bots/${bot_id}/capital`);

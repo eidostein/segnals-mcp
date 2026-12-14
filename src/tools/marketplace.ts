@@ -28,6 +28,13 @@ export function registerMarketplaceTools(server: McpServer, client: SegnalsClien
         .optional()
         .describe("Filter by exchange (e.g., 'bybit', 'mt5')"),
     },
+    {
+      title: "Browse Strategy Marketplace",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ page, per_page, exchange }) => {
       try {
         const params: Record<string, string | number | boolean | undefined> = {};
@@ -52,6 +59,13 @@ export function registerMarketplaceTools(server: McpServer, client: SegnalsClien
         .union([z.string(), z.number()])
         .describe("The ID of the marketplace listing to retrieve"),
     },
+    {
+      title: "Get Marketplace Listing",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ listing_id }) => {
       try {
         const data = await client.get<Record<string, unknown>>(`/marketplace/${listing_id}`);
@@ -67,6 +81,13 @@ export function registerMarketplaceTools(server: McpServer, client: SegnalsClien
     "segnals_my_listings",
     `View your own marketplace listings and sales data (VIP sellers). Shows your published strategies, sale counts, and earnings. Use this to manage your marketplace presence. Requires scope: read:marketplace. Example: segnals_my_listings()`,
     {},
+    {
+      title: "Get My Marketplace Listings",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       try {
         const data = await client.get<Record<string, unknown>>("/marketplace/me/sales");

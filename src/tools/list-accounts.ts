@@ -43,7 +43,13 @@ export function registerListAccountsTool(server: McpServer, accounts: Accounts):
         .optional()
         .describe("Only this account. Leave it out to list every account."),
     },
-    { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    {
+      title: "List Accounts",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ account }): Promise<ToolResult> => {
       let chosen: Account[];
       try {

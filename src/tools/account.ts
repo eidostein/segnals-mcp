@@ -16,6 +16,13 @@ export function registerAccountTools(server: McpServer, client: SegnalsClient): 
     "segnals_get_account",
     `Get your Segnals account details: tier, subscription status, bot limits, and usage. Use this to check account standing or before creating bots. Requires scope: read:account. Example: segnals_get_account()`,
     {},
+    {
+      title: "Get Account Details",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       try {
         const profile = await client.get<UserProfile>("/user/me");
@@ -38,6 +45,13 @@ export function registerAccountTools(server: McpServer, client: SegnalsClient): 
     "segnals_get_subscription",
     `Get your current subscription plan, billing status, and payment history. Use this to check if the user's subscription is active, when it renews, or what plan they're on. Requires scope: read:account. Example: segnals_get_subscription()`,
     {},
+    {
+      title: "Get Subscription Status",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       try {
         const billing = await client.get<Record<string, unknown>>("/user/billing");
@@ -53,6 +67,13 @@ export function registerAccountTools(server: McpServer, client: SegnalsClient): 
     "segnals_list_connections",
     `Check which exchanges and services are connected to the user's account. Returns boolean flags only (true/false for each exchange) — never returns credentials or secrets. Use this to verify exchange connectivity before creating bots. Requires scope: read:account. Example: segnals_list_connections()`,
     {},
+    {
+      title: "List Exchange Connections",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       try {
         const data = await client.get<{ connections: ConnectionStatus }>(

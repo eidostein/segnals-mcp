@@ -157,6 +157,13 @@ IMPORTANT: Never ask for or accept exchange API keys/secrets — users enter tho
       exchange: z.enum(["bybit", "phemex", "mt5"]).describe("Exchange to create the bot for"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
+    {
+      title: "Create Trading Bot",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     async ({ exchange, confirm }) => {
       try {
         if (!confirm) {
@@ -213,6 +220,13 @@ IMPORTANT: Never include exchange API keys/secrets in the config — users enter
         .optional()
         .describe("Configuration key-value pairs to update"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
+    },
+    {
+      title: "Update Bot Configuration",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
     },
     async ({ bot_id, name, config, confirm }) => {
       try {
@@ -296,6 +310,13 @@ IMPORTANT: The bot must have exchange credentials configured in the dashboard be
       bot_id: z.number().int().positive().describe("Bot ID to start"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
+    {
+      title: "Start Trading Bot",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id, confirm }) => {
       try {
         if (!confirm) {
@@ -342,6 +363,13 @@ This is a safe action — no confirmation required. The bot will stop trading bu
     {
       bot_id: z.number().int().positive().describe("Bot ID to stop"),
     },
+    {
+      title: "Stop Trading Bot",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id }) => {
       try {
         const result = await client.post<{ status: string; msg?: string }>(
@@ -372,6 +400,13 @@ NOTE: Restarting resets the bot's loss streaks and goes through the cold-start c
     {
       bot_id: z.number().int().positive().describe("Bot ID to restart"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
+    },
+    {
+      title: "Restart Trading Bot",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
     },
     async ({ bot_id, confirm }) => {
       try {
@@ -416,6 +451,13 @@ WARNING: This action is PERMANENT and cannot be undone. The bot must be stopped 
     {
       bot_id: z.number().int().positive().describe("Bot ID to delete"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
+    },
+    {
+      title: "Delete Trading Bot",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
     },
     async ({ bot_id, confirm }) => {
       try {
@@ -491,7 +533,13 @@ Master keys declare capital through segnals_plan_fleet (capital / capital_curren
         .describe("Optional note recorded in the bot's capital history (max 200 chars)"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
-    { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    {
+      title: "Set Bot Declared Capital",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     async ({ bot_id, capital, currency, note, confirm }) => {
       try {
         if (!confirm) {
@@ -637,7 +685,13 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by either the MT5 or Crypto
         ),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
-    { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    {
+      title: "Configure Pattern Recognition",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({
       bot_id,
       enabled,
@@ -848,7 +902,13 @@ PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGA
         .describe("Minutes after entry to close open news positions (1–240; default 30 on MT5, 60 on Bybit)"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
-    { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    {
+      title: "Configure Demo News Trading",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({
       bot_id,
       engine,
@@ -1040,7 +1100,13 @@ Writes NEWS_FILTER.{ENABLED, IMPACT, MINUTES_BEFORE, MINUTES_AFTER, CURRENCIES}.
         .optional()
         .describe("Up to 20 FX currency codes whose events pause entries; pass [] to derive from each traded symbol"),
     },
-    { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    {
+      title: "Configure MT5 News Pause",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ bot_id, enabled, impact, minutes_before, minutes_after, currencies }) => {
       try {
         const block: Record<string, unknown> = { ENABLED: enabled };

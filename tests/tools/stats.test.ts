@@ -19,7 +19,9 @@ function createMockClient(): SegnalsClient {
 function extractToolHandlers(client: SegnalsClient) {
   const handlers: Record<string, (...args: any[]) => any> = {};
   const mockServer = {
-    tool: (name: string, _desc: string, _schema: any, handler: any) => {
+    tool: (...args: any[]) => {
+      const name = args[0] as string;
+      const handler = args[args.length - 1] as (...a: any[]) => any;
       handlers[name] = handler;
     },
   } as unknown as McpServer;

@@ -108,6 +108,13 @@ export function registerMetaTools(server: McpServer, client: SegnalsClient): voi
     "segnals_whoami",
     `Verify your API key and check your Segnals identity. Returns your username, account tier, and connection status. Use this as the FIRST call to confirm the API key is working. Requires: any valid API key. Example: segnals_whoami()`,
     {},
+    {
+      title: "Verify Segnals Identity",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       try {
         const profile = await client.get<UserProfile>("/user/me");
@@ -142,6 +149,13 @@ export function registerMetaTools(server: McpServer, client: SegnalsClient): voi
     "segnals_get_capabilities",
     `List all available Segnals MCP tools and their required scopes. Use this to understand what actions you can perform with the current API key. Requires: any valid API key. Example: segnals_get_capabilities()`,
     {},
+    {
+      title: "Get Server Capabilities",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       return ok({
         server: "segnals-mcp",
@@ -159,6 +173,13 @@ export function registerMetaTools(server: McpServer, client: SegnalsClient): voi
     "segnals_get_safety_disclaimer",
     `Returns the Segnals risk and safety disclaimer. This explains that Segnals is a software tool (not financial advice), outlines trading risks, and clarifies what the MCP server can and cannot do. Present this to users before creating strategies or starting bots. Requires: any valid API key. Example: segnals_get_safety_disclaimer()`,
     {},
+    {
+      title: "Get Safety Disclaimer",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async () => {
       return ok({ disclaimer: SAFETY_DISCLAIMER });
     },
