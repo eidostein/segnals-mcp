@@ -7,6 +7,7 @@
  * and answers through a stateless transport. Nothing about one caller outlives its request except the 60 s check cache.
  *
  * Routes:
+ *   GET    /, HEAD /                                 HTML landing/discovery page (Accept: text/html) or JSON descriptor
  *   POST   /mcp                                      the MCP endpoint (JSON answers, no session)
  *   GET    /mcp, DELETE /mcp                         405
  *   GET    /.well-known/oauth-protected-resource[/mcp]   RFC 9728, naming the platform as the one authorization server
@@ -22,9 +23,16 @@ import { SegnalsClient, type RequestOptions } from "./client.js";
 import type { SegnalsConfig } from "./config.js";
 import { ApiKeyError } from "./errors.js";
 import { SERVER_INSTRUCTIONS } from "./instructions.js";
+import {
+  acceptsHtml,
+  buildRootDescriptor,
+  renderLandingPage,
+  ROOT_SECURITY_HEADERS,
+} from "./landing.js";
 import { PlatformAuth, PlatformUnavailable, type TokenCheck } from "./platform-auth.js";
 import { registerSettingsResource } from "./resources/settings.js";
 import { registerAllTools } from "./tools/index.js";
+import { TOOL_CATALOG } from "./tools/meta.js";
 
 export const SERVER_VERSION = "0.3.1";
 
@@ -438,6 +446,30 @@ export function createHostedServer(
     const origin = req.headers.origin;
     if (origin !== undefined && !settings.allowedOrigins.includes(origin.replace(/\/+$/, ""))) {
       json(res, 403, { error: "forbidden", error_description: "Origin not allowed." });
+      return;
+    }
+
+    if (path === "/") {
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        json(res, 405, { error: "method_not_allowed" }, { Allow: "GET, HEAD" });
+        return;
+      }
+      const input = {
+        version: SERVER_VERSION,
+        publicUrl: settings.publicUrl,
+        publicOrigin: settings.publicOrigin,
+        resourcePath: settings.resourcePath,
+        toolCount: TOOL_CATALOG.length,
+        ready: state.ready,
+      };
+      const isHtml = acceptsHtml(req.headers.accept);
+      const body = isHtml ? renderLandingPage(input) : JSON.stringify(buildRootDescriptor(input));
+      res.writeHead(200, {
+        ...ROOT_SECURITY_HEADERS,
+        "Content-Type": isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8",
+        "Content-Length": String(Buffer.byteLength(body, "utf8")),
+      });
+      res.end(req.method === "HEAD" ? undefined : body);
       return;
     }
 

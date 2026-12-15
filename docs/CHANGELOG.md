@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Hosted HTTP root discovery route (`GET /`, `HEAD /`): serves a self-contained light-mode HTML landing & status page when `Accept` includes `text/html` and a JSON server descriptor otherwise, with strict security headers and zero external dependencies
+
 ## [0.3.1] — 2026-12-14
 
 ### Added

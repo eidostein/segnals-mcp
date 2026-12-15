@@ -22,9 +22,11 @@ import {
   HttpConfigError,
   loadHttpSettings,
   MAX_BODY_BYTES,
+  SERVER_VERSION,
   type HostedServer,
   type LogLine,
 } from "../src/http.js";
+import { acceptsHtml, escapeHtml, renderLandingPage } from "../src/landing.js";
 import { registerAllTools } from "../src/tools/index.js";
 import { FakePlatform, token, type FakeConnection } from "./helpers/fake-platform.js";
 
@@ -192,6 +194,126 @@ describe("settings (case 2)", () => {
     const unknown = run({ SEGNALS_MCP_TRANSPORT: "websocket" });
     expect(unknown.status).toBe(1);
     expect(unknown.stderr).toContain('SEGNALS_MCP_TRANSPORT must be "stdio" or "http"');
+  });
+});
+
+describe("root landing & discovery page (GET / and HEAD /)", () => {
+  it("GET / with Accept: text/html returns 200 branded HTML with strict security headers", async () => {
+    const answer = await send("GET", "/", {
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    });
+    expect(answer.status).toBe(200);
+    expect(answer.headers["content-type"]).toBe("text/html; charset=utf-8");
+    expect(answer.headers["cache-control"]).toBe("no-store");
+    expect(answer.headers["vary"]).toBe("Accept");
+    expect(answer.headers["x-content-type-options"]).toBe("nosniff");
+    expect(answer.headers["x-frame-options"]).toBe("DENY");
+    expect(answer.headers["referrer-policy"]).toBe("no-referrer");
+    expect(answer.headers["content-security-policy"]).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'",
+    );
+
+    expect(answer.text).toContain("Segnals Hosted MCP Server");
+    expect(answer.text).toContain("Online · OAuth 2.1 + PKCE");
+    expect(answer.text).toContain(`v${SERVER_VERSION}`);
+    expect(answer.text).toContain(publicUrl);
+    expect(answer.text).toContain("/mcp");
+    expect(answer.text).toContain("/.well-known/oauth-protected-resource");
+    expect(answer.text).toContain("/healthz");
+    expect(answer.text).toContain("https://segnals.com/docs/mcp-and-ai-agents");
+    expect(answer.text).toContain("https://segnals.com");
+    expect(answer.text).toContain("https://github.com/eidostein/segnals-mcp");
+    expect(answer.text).toContain("46 Annotated Tools");
+    expect(answer.text).toContain("Read-Only Default Scopes");
+    expect(answer.text).toContain("Non-Custodial");
+    expect(answer.text).toContain("Zero Credentials Exposed");
+    expect(answer.text).not.toMatch(/<script\b/i);
+  });
+
+  it("GET / with Accept: application/json (or default */*) returns 200 JSON descriptor", async () => {
+    for (const headers of [
+      { Accept: "application/json" },
+      { Accept: "*/*" },
+      {} as Record<string, string>,
+    ]) {
+      const answer = await send("GET", "/", headers);
+      expect(answer.status).toBe(200);
+      expect(answer.headers["content-type"]).toBe("application/json; charset=utf-8");
+      expect(answer.headers["cache-control"]).toBe("no-store");
+      expect(answer.headers["x-content-type-options"]).toBe("nosniff");
+      expect(answer.headers["x-frame-options"]).toBe("DENY");
+      expect(answer.headers["referrer-policy"]).toBe("no-referrer");
+      expect(answer.headers["content-security-policy"]).toBe(
+        "default-src 'none'; style-src 'unsafe-inline'",
+      );
+
+      const body = JSON.parse(answer.text);
+      expect(body).toEqual({
+        name: "segnals-mcp",
+        version: SERVER_VERSION,
+        transport: "streamable-http",
+        mcp_endpoint: publicUrl,
+        oauth_protected_resource: `http://127.0.0.1:${port}/.well-known/oauth-protected-resource`,
+        health: `http://127.0.0.1:${port}/healthz`,
+        docs: "https://segnals.com/docs/mcp-and-ai-agents",
+        website: "https://segnals.com",
+      });
+    }
+  });
+
+  it("HEAD / returns 200 with empty body and matching headers for HTML and JSON", async () => {
+    const htmlHead = await send("HEAD", "/", { Accept: "text/html" });
+    expect(htmlHead.status).toBe(200);
+    expect(htmlHead.headers["content-type"]).toBe("text/html; charset=utf-8");
+    expect(Number(htmlHead.headers["content-length"])).toBeGreaterThan(0);
+    expect(htmlHead.text).toBe("");
+
+    const jsonHead = await send("HEAD", "/", { Accept: "application/json" });
+    expect(jsonHead.status).toBe(200);
+    expect(jsonHead.headers["content-type"]).toBe("application/json; charset=utf-8");
+    expect(Number(jsonHead.headers["content-length"])).toBeGreaterThan(0);
+    expect(jsonHead.text).toBe("");
+  });
+
+  it("keeps unknown paths 404, rejects non-GET/HEAD on / with 405, and never reflects query/Host XSS", async () => {
+    const unknown = await send("GET", "/nonexistent");
+    expect(unknown.status).toBe(404);
+    expect(JSON.parse(unknown.text)).toEqual({ error: "not_found" });
+
+    const postRoot = await send("POST", "/");
+    expect(postRoot.status).toBe(405);
+    expect(postRoot.headers["allow"]).toBe("GET, HEAD");
+
+    const foreignHost = await send("GET", "/", {
+      host: "evil.example",
+      Accept: "text/html",
+    });
+    expect(foreignHost.status).toBe(403);
+
+    const xssQuery = await send("GET", "/?x=<script>alert(1)</script>", {
+      Accept: "text/html",
+    });
+    expect(xssQuery.status).toBe(200);
+    expect(xssQuery.text).not.toContain("<script>");
+
+    // Direct escaping and Accept negotiation guards
+    expect(escapeHtml(`<script>"'&</script>`)).toBe(
+      "&lt;script&gt;&quot;&#39;&amp;&lt;/script&gt;",
+    );
+    const rendered = renderLandingPage({
+      version: `0.3.1"><script>`,
+      publicUrl: `https://mcp.segnals.com/mcp?a=1&b=<tag>`,
+      publicOrigin: "https://mcp.segnals.com",
+      resourcePath: "/mcp",
+      toolCount: 46,
+      ready: false,
+    });
+    expect(rendered).not.toContain("<script>");
+    expect(rendered).toContain("Starting · OAuth 2.1 + PKCE");
+    expect(acceptsHtml("text/html")).toBe(true);
+    expect(acceptsHtml("text/html;q=0")).toBe(false);
+    expect(acceptsHtml("application/json")).toBe(false);
+    expect(acceptsHtml(undefined)).toBe(false);
   });
 });
 
