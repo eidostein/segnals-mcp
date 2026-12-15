@@ -175,7 +175,23 @@ describe("settings (case 2)", () => {
     );
     const ok = loadHttpSettings(base());
     expect(ok.publicHost).toBe("mcp-test.segnals.com");
-    expect(ok.allowedOrigins).toEqual(["https://claude.ai", "https://mcp-test.segnals.com"]);
+    expect(ok.allowedOrigins).toEqual([
+      "https://claude.ai",
+      "https://chatgpt.com",
+      "https://chat.openai.com",
+      "https://antigravity.google",
+      "https://antigravity.google.com",
+      "https://mcp-test.segnals.com",
+    ]);
+    const custom = loadHttpSettings({
+      ...base(),
+      SEGNALS_MCP_ALLOWED_ORIGINS: "https://antigravity.google/, https://antigravity.google.com ",
+    });
+    expect(custom.allowedOrigins).toEqual([
+      "https://antigravity.google",
+      "https://antigravity.google.com",
+      "https://mcp-test.segnals.com",
+    ]);
     expect(ok.maxRetries).toBe(1);
     expect(ok.timeoutMs).toBe(20_000);
   });
@@ -223,6 +239,10 @@ describe("root landing & discovery page (GET / and HEAD /)", () => {
     expect(answer.text).toContain("https://segnals.com/docs/mcp-and-ai-agents");
     expect(answer.text).toContain("https://segnals.com");
     expect(answer.text).toContain("https://github.com/eidostein/segnals-mcp");
+    expect(answer.text).toContain(
+      "https://glama.ai/mcp/connectors/io.github.eidostein/segnals-mcp",
+    );
+    expect(answer.text).toContain("Glama Connector Directory");
     expect(answer.text).toContain("46 Annotated Tools");
     expect(answer.text).toContain("Read-Only Default Scopes");
     expect(answer.text).toContain("Non-Custodial");
@@ -257,6 +277,12 @@ describe("root landing & discovery page (GET / and HEAD /)", () => {
         health: `http://127.0.0.1:${port}/healthz`,
         docs: "https://segnals.com/docs/mcp-and-ai-agents",
         website: "https://segnals.com",
+        links: {
+          docs: "https://segnals.com/docs/mcp-and-ai-agents",
+          website: "https://segnals.com",
+          github: "https://github.com/eidostein/segnals-mcp",
+          glama: "https://glama.ai/mcp/connectors/io.github.eidostein/segnals-mcp",
+        },
       });
     }
   });
@@ -409,6 +435,19 @@ describe("requests (case 10)", () => {
     expect((await rpc(ann.access, "tools/list", {}, { Origin: "https://claude.ai" })).status).toBe(
       200,
     );
+    expect(
+      (await rpc(ann.access, "tools/list", {}, { Origin: "https://antigravity.google" })).status,
+    ).toBe(200);
+    expect(
+      (await rpc(ann.access, "tools/list", {}, { Origin: "https://antigravity.google.com" }))
+        .status,
+    ).toBe(200);
+    expect(
+      (await rpc(null, "tools/list", {}, { Origin: "https://antigravity.google" })).status,
+    ).toBe(401);
+    expect(
+      (await rpc(null, "tools/list", {}, { Origin: "https://antigravity.google.com" })).status,
+    ).toBe(401);
     expect((await rpc(ann.access, "tools/list")).status).toBe(200);
     const big = Buffer.alloc(MAX_BODY_BYTES + 1, 0x20);
     const tooBig = await send(

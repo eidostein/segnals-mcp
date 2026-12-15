@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-12-15
+
+### Added
+- Glama Connector Directory backlink (`https://glama.ai/mcp/connectors/io.github.eidostein/segnals-mcp`) on the hosted `GET /` HTML landing page and in the JSON descriptor (`links.glama`)
+- Default `SEGNALS_MCP_ALLOWED_ORIGINS` now includes `https://chatgpt.com`, `https://chat.openai.com`, `https://antigravity.google`, and `https://antigravity.google.com` alongside `https://claude.ai`
+
 ## [0.3.2] — 2026-12-15
 
 ### Added

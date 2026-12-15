@@ -34,7 +34,15 @@ import { registerSettingsResource } from "./resources/settings.js";
 import { registerAllTools } from "./tools/index.js";
 import { TOOL_CATALOG } from "./tools/meta.js";
 
-export const SERVER_VERSION = "0.3.2";
+export const SERVER_VERSION = "0.3.3";
+
+export const DEFAULT_ALLOWED_ORIGINS = [
+  "https://claude.ai",
+  "https://chatgpt.com",
+  "https://chat.openai.com",
+  "https://antigravity.google",
+  "https://antigravity.google.com",
+] as const;
 
 /** The API's own body ceiling (`MAX_API_KEY_BODY_BYTES`). */
 export const MAX_BODY_BYTES = 1024 * 1024;
@@ -121,7 +129,7 @@ export function loadHttpSettings(env: NodeJS.ProcessEnv = process.env): HttpSett
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new HttpConfigError("PORT must be a port number.");
   }
-  const origins = (env.SEGNALS_MCP_ALLOWED_ORIGINS ?? "https://claude.ai")
+  const origins = (env.SEGNALS_MCP_ALLOWED_ORIGINS ?? DEFAULT_ALLOWED_ORIGINS.join(","))
     .split(/[\s,]+/)
     .filter(Boolean)
     .map((origin) => origin.replace(/\/+$/, ""));
