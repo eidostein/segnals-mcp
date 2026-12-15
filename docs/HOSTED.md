@@ -39,7 +39,7 @@ docker run -d --name segnals-mcp --restart unless-stopped -p 127.0.0.1:8080:8080
 | `SEGNALS_RESOURCE_SECRET` | yes | The platform's `OAUTH_RESOURCE_SECRET`, 32 bytes or more. The only secret the server holds |
 | `SEGNALS_API_BASE` | no | `https://segnals.com/api` by default (override only for custom/self-hosted deployments) |
 | `PORT`, `HOST` | no | `8080` and `0.0.0.0` by default |
-| `SEGNALS_MCP_ALLOWED_ORIGINS` | no | Browser origins allowed to call it; `https://claude.ai` and the public origin by default. A request without `Origin` is served |
+| `SEGNALS_MCP_ALLOWED_ORIGINS` | no | Browser origins allowed to call it; `https://claude.ai`, `https://chatgpt.com`, `https://chat.openai.com`, `https://antigravity.google`, `https://antigravity.google.com`, and the public origin by default. A request without `Origin` is served |
 | `SEGNALS_TIMEOUT_MS` | no | API timeout per attempt, `20000` by default; one retry, so a tool call stays under Cloudflare's 100 s |
 | `SEGNALS_MCP_COMMIT` | no | Shown by `/healthz` |
 

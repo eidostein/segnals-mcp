@@ -78,7 +78,7 @@ Here is how a conversation with an MCP-enabled agent flows:
 
 **Segnals** is an institutional-grade, multi-tenant algorithmic trading and AI ecosystem. It enables retail traders and quants to write, backtest, and deploy high-frequency trading (HFT) bots across cryptocurrency exchanges (via CCXT) and Forex brokers (via a custom MetaTrader 5 Redis bridge).
 
-The **Segnals MCP Server** (`v0.3.2`) is a thin, secure gateway designed for the Model Context Protocol (MCP). It exposes **46 tools** across two connection methods:
+The **Segnals MCP Server** (`v0.3.3`) is a thin, secure gateway designed for the Model Context Protocol (MCP). It exposes **46 tools** across two connection methods:
 
 *   **Hosted 2-Click Connector (`https://mcp.segnals.com/mcp`)**: For **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** and **ChatGPT**. Sign in with your Segnals account, review the permissions, and start talking — no terminal commands and no manual API keys. Runs in **Strict Read-Only Mode** by default.
 *   **Local `stdio` Server**: For **Antigravity, Cursor, and other local MCP clients** (or when you need opt-in write/control scopes or multiple accounts). Run locally via Docker (`ghcr.io/eidostein/segnals-mcp:latest`) or a local build with a scoped API key from **Settings → API Keys**.

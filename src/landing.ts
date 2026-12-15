@@ -10,6 +10,7 @@
 export const DOCS_URL = "https://segnals.com/docs/mcp-and-ai-agents";
 export const WEBSITE_URL = "https://segnals.com";
 export const GITHUB_URL = "https://github.com/eidostein/segnals-mcp";
+export const GLAMA_URL = "https://glama.ai/mcp/connectors/io.github.eidostein/segnals-mcp";
 
 export const ROOT_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Cache-Control": "no-store",
@@ -38,6 +39,12 @@ export interface RootDescriptor {
   health: string;
   docs: string;
   website: string;
+  links: {
+    docs: string;
+    website: string;
+    github: string;
+    glama: string;
+  };
 }
 
 /** Escape HTML special characters so dynamic text can never break out of text or attribute context. */
@@ -77,6 +84,12 @@ export function buildRootDescriptor(input: RootPageInput): RootDescriptor {
     health: `${input.publicOrigin}/healthz`,
     docs: DOCS_URL,
     website: WEBSITE_URL,
+    links: {
+      docs: DOCS_URL,
+      website: WEBSITE_URL,
+      github: GITHUB_URL,
+      glama: GLAMA_URL,
+    },
   };
 }
 
@@ -419,6 +432,12 @@ export function renderLandingPage(input: RootPageInput): string {
             <a href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">
               <span class="link-name">Official GitHub Repository</span>
               <span class="link-path">${GITHUB_URL}</span>
+            </a>
+          </li>
+          <li>
+            <a href="${GLAMA_URL}" target="_blank" rel="noopener noreferrer">
+              <span class="link-name">Glama Connector Directory</span>
+              <span class="link-path">${GLAMA_URL}</span>
             </a>
           </li>
         </ul>

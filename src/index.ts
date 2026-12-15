@@ -38,7 +38,7 @@ async function serveStdio(): Promise<void> {
   const server = new McpServer(
     {
       name: "segnals-mcp",
-      version: "0.3.2",
+      version: "0.3.3",
     },
     { instructions: SERVER_INSTRUCTIONS },
   );
