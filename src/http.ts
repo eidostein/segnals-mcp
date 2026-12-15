@@ -34,7 +34,7 @@ import { registerSettingsResource } from "./resources/settings.js";
 import { registerAllTools } from "./tools/index.js";
 import { TOOL_CATALOG } from "./tools/meta.js";
 
-export const SERVER_VERSION = "0.3.1";
+export const SERVER_VERSION = "0.3.2";
 
 /** The API's own body ceiling (`MAX_API_KEY_BODY_BYTES`). */
 export const MAX_BODY_BYTES = 1024 * 1024;
