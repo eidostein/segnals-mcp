@@ -6,8 +6,11 @@ Connect your Segnals trading account to your AI assistant — securely, by just 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-orange)](https://modelcontextprotocol.io)
+[![Segnals MCP server](https://glama.ai/mcp/servers/eidostein/segnals-mcp/badges/score.svg)](https://glama.ai/mcp/servers/eidostein/segnals-mcp)
 
 *Built by [Segnals](https://segnals.com) · Secure Algorithmic Trading Ecosystem*
+
+Browse all 46 tools, inspect the quality score, or test online via [Glama MCP Directory](https://glama.ai/mcp/servers/eidostein/segnals-mcp) and [MCP Inspector](https://glama.ai/mcp/inspector).
 
 ---
 
