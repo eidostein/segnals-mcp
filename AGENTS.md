@@ -238,8 +238,12 @@ The API key is a confidential credential. Never print, echo, log, or paste the u
 | "What's bot 42's declared capital?" | `segnals_get_bot_capital({ bot_id: 42 })` |
 | "Set bot 42's capital to 1000 USD" | `segnals_set_bot_capital({ bot_id: 42, capital: 1000, currency: "USD" })` ✋ |
 | "Enable chart patterns on bot 42" | `segnals_set_pattern_recognition({ bot_id: 42, enabled: true, selected_patterns: ["bull_flag"], timeframe: "1h" })` ✋ |
-| "Enable news trading on demo bot 42" | `segnals_set_news_trade({ bot_id: 42, engine: "mt5", enabled: true, impact: ["high"] })` ✋ |
+| "Enable news trading on bot 42" | `segnals_set_news_trade({ bot_id: 42, engine: "mt5", enabled: true, impact: ["high"] })` ✋ |
 | "Pause MT5 bot 42 around high-impact news" | `segnals_set_news_filter({ bot_id: 42, enabled: true, impact: ["high"], minutes_before: 15, minutes_after: 15 })` |
+| "Enable MT5 swap cost filter on bot 42" | `segnals_set_swap_filter({ bot_id: 42, enabled: true, max_swap: -5.0 })` |
+| "Set 2-tier multi take-profit on bot 42" | `segnals_set_multi_tp({ bot_id: 42, enabled: true, targets: [{ profit_pct: 1, size_pct: 50 }, { profit_pct: 2, size_pct: 50 }] })` ✋ |
+| "Check TradingView webhook status for bot 42" | `segnals_get_tv_webhook_status({ bot_id: 42 })` |
+| "Check my account portfolio circuit-breaker limits" | `segnals_get_account_risk_limits` |
 | "What settings can I change?" | `segnals_get_strategy_schema({ bot_id: 42 })` |
 | "Create a new bot on Bybit" | `segnals_create_bot({ exchange: "bybit" })` ✋ |
 | "Update bot 42's leverage to 5x" | `segnals_update_bot({ bot_id: 42, config: { TRADING_PARAMS: { LEVERAGE: 5 } } })` ✋ |
@@ -270,7 +274,7 @@ The API key is a confidential credential. Never print, echo, log, or paste the u
 
 ---
 
-## 7. Available Tools (46 total)
+## 7. Available Tools (50 total)
 
 Every tool takes `account`, the label of the account to act on. With one account it is
 optional; with several it is required, and the answer of a call without it lists the labels.
@@ -289,6 +293,7 @@ Every answer starts with the label it acted on. Never act on an account the user
 - `segnals_get_account` — account tier, subscription, bot limits
 - `segnals_get_subscription` — billing and plan details
 - `segnals_list_connections` — which exchanges are connected (booleans only)
+- `segnals_get_account_risk_limits` — read-only portfolio circuit-breaker daily/weekly loss limits and live drawdown status (changes/resets are human-only in Settings UI)
 
 ### Stats (`read:stats`)
 - `segnals_get_dashboard` — total PnL, win rate, active bots, for a period (`timeframe`: 24h, 7d default, 30d, all; or `start_date` + `end_date`)
@@ -301,8 +306,9 @@ Every answer starts with the label it acted on. Never act on an account the user
 - `segnals_get_bot` — single bot's full config
 - `segnals_get_bot_logs` — execution logs
 - `segnals_get_strategy_schema` — config schema for a bot
-- `segnals_explain_config` — a bot's config with risk warnings (martingale, leverage above 10x, stop-loss missing or 0)
+- `segnals_explain_config` — a bot's config with risk warnings (martingale, hedge martingale, leverage above 10x, stop-loss missing or 0, grid without basket SL, tight news-trade HEDGE_SL_PCT)
 - `segnals_get_bot_capital` — a bot's declared trading capital, drawdown floor, currency options, and history
+- `segnals_get_tv_webhook_status` — secret-free TradingView webhook operational diagnostics (queue depth, counters, sanitized deliveries; zero URLs/tokens/secrets)
 
 ### Bots — Write (`write:bots`) ✋
 - `segnals_create_bot` ✋ — create a new bot (starts stopped)
@@ -310,8 +316,10 @@ Every answer starts with the label it acted on. Never act on an account the user
 - `segnals_delete_bot` ✋ — permanently delete a bot
 - `segnals_set_bot_capital` ✋ — declare a bot's trading capital and optional currency (`PATCH /bots/<id>/capital`)
 - `segnals_set_pattern_recognition` ✋ — configure the 14 hardened chart patterns (`PATTERN_RECOGNITION` on MT5, Bybit, or Phemex; fails closed on unsupported exchanges; `SELECTION_MODE` unused)
-- `segnals_set_news_trade` ✋ — configure MT5 Demo or Bybit Demo news trading (`NEWS_TRADE`; demo-only until live acceptance; requires `HEDGE_MODE` on, martingale off, and `NEWS_FILTER` off on MT5)
+- `segnals_set_news_trade` ✋ — configure universal news trading (`NEWS_TRADE` on MT5, Bybit, or Phemex Demo & Live accounts; preview discloses Demo vs Live; requires `HEDGE_MODE` on, martingale off, and `NEWS_FILTER` off on MT5)
 - `segnals_set_news_filter` — configure MT5 economic-calendar news pause (`NEWS_FILTER`; MT5 only, no confirmation needed)
+- `segnals_set_swap_filter` — configure MT5 overnight swap cost filter (`SWAP_FILTER`; MT5 only, risk-reducing, no confirmation needed)
+- `segnals_set_multi_tp` ✋ — configure Multi-Take-Profit targets (`TRADING_PARAMS.multiple_tp_enabled` & `TAKE_PROFIT_TARGETS` on MT5, Bybit, or Phemex)
 
 ### Bots — Control (`control:bots`) ✋
 - `segnals_start_bot` ✋ — start a bot (cold-start cycle)
@@ -334,7 +342,7 @@ Every answer starts with the label it acted on. Never act on an account the user
 ### News (`read:news`)
 - `segnals_get_news` — market newsfeed
 - `segnals_get_news_calendar` — economic calendar (ForexFactory + BLS US actuals) used by MT5 `NEWS_FILTER` and `NEWS_TRADE`
-- `segnals_get_news_items` — ingested crypto and central-bank news items backing Bybit Demo `NEWS_TRADE`
+- `segnals_get_news_items` — ingested crypto and central-bank news items backing Bybit and Phemex `NEWS_TRADE`
 
 There is no tool for sentiment, live prices or help search, and the `read:knowledge`
 scope has no tool yet. If a user asks for one of these, say it is not available.

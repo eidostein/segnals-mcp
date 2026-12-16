@@ -60,7 +60,62 @@ describe("riskWarnings", () => {
   it("reads stored strings the way the engine does", () => {
     expect(readConfigRisk({ MARTINGALE: { ENABLED: "false" } }).martingale).toBe(false);
     expect(readConfigRisk({ MARTINGALE: { ENABLED: "true" } }).martingale).toBe(true);
+    expect(readConfigRisk({ HEDGE_MARTINGALE_ENABLED: "true" }).hedgeMartingale).toBe(true);
     expect(readConfigRisk({ TRADING_PARAMS: { LEVERAGE: "25" } }).leverage).toBe(25);
+  });
+
+  it("warns factually on HEDGE_MARTINGALE_ENABLED without recovery framing", () => {
+    const warnings = riskWarnings({
+      HEDGE_MARTINGALE_ENABLED: true,
+      STOP_LOSS: { VALUE_PCT: 1 },
+    });
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("HEDGE_MARTINGALE_ENABLED");
+    expect(warnings[0]).toContain("largest position losing");
+    expect(warnings[0].toLowerCase()).not.toContain("recovery");
+  });
+
+  it("flags HIGH RISK when HEDGE_MARTINGALE_ENABLED is combined with leverage above 10x", () => {
+    const warnings = riskWarnings({
+      HEDGE_MARTINGALE_ENABLED: true,
+      TRADING_PARAMS: { LEVERAGE: 15 },
+      STOP_LOSS: { VALUE_PCT: 1 },
+    });
+
+    expect(warnings).toHaveLength(3);
+    expect(warnings[0]).toContain("HIGH RISK");
+    expect(warnings[1]).toContain("HEDGE_MARTINGALE_ENABLED");
+    expect(warnings[2]).toContain("15x");
+  });
+
+  it("warns when GRID_STRATEGY.ENABLED is on with BASKET_SL_USD === 0, negative, or unset", () => {
+    const stop = { STOP_LOSS: { VALUE_PCT: 1 } };
+
+    expect(riskWarnings({ ...stop, GRID_STRATEGY: { ENABLED: true, BASKET_SL_USD: 0 } })[0]).toContain(
+      "GRID_STRATEGY.BASKET_SL_USD",
+    );
+    expect(riskWarnings({ ...stop, GRID_STRATEGY: { ENABLED: true } })[0]).toContain(
+      "GRID_STRATEGY.BASKET_SL_USD",
+    );
+    expect(riskWarnings({ ...stop, GRID_STRATEGY: { ENABLED: true, BASKET_SL_USD: -10 } })[0]).toContain(
+      "GRID_STRATEGY.BASKET_SL_USD",
+    );
+    expect(riskWarnings({ ...stop, GRID_STRATEGY: { ENABLED: true, BASKET_SL_USD: 250 } })).toEqual([]);
+    expect(riskWarnings({ ...stop, GRID_STRATEGY: { ENABLED: false, BASKET_SL_USD: 0 } })).toEqual([]);
+  });
+
+  it("warns when NEWS_TRADE.ENABLED is on with HEDGE_SL_PCT < 0.25", () => {
+    const stop = { STOP_LOSS: { VALUE_PCT: 1 } };
+
+    const tight = riskWarnings({ ...stop, NEWS_TRADE: { ENABLED: true }, HEDGE_SL_PCT: 0.1 });
+    expect(tight).toHaveLength(1);
+    expect(tight[0]).toContain("HEDGE_SL_PCT");
+    expect(tight[0]).toContain("0.25%");
+
+    // Boundary 0.25% is acceptable, and disabled NEWS_TRADE does not warn
+    expect(riskWarnings({ ...stop, NEWS_TRADE: { ENABLED: true }, HEDGE_SL_PCT: 0.25 })).toEqual([]);
+    expect(riskWarnings({ ...stop, NEWS_TRADE: { ENABLED: false }, HEDGE_SL_PCT: 0.1 })).toEqual([]);
   });
 });
 

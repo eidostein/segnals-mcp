@@ -4,7 +4,8 @@
  * Tools: segnals_create_bot ✋, segnals_update_bot ✋, segnals_start_bot ✋,
  *        segnals_stop_bot, segnals_restart_bot ✋, segnals_delete_bot ✋,
  *        segnals_set_bot_capital ✋, segnals_set_pattern_recognition ✋,
- *        segnals_set_news_trade ✋, segnals_set_news_filter
+ *        segnals_set_news_trade ✋, segnals_set_news_filter,
+ *        segnals_set_swap_filter, segnals_set_multi_tp ✋
  *
  * Every ✋ tool uses the two-step confirmation pattern:
  *   1. Default call returns a preview of what will happen (no mutation)
@@ -15,7 +16,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SegnalsClient } from "../client.js";
 import { SegnalsApiError } from "../errors.js";
-import type { BotDetail } from "../types.js";
+import type { BotDetail, TakeProfitTarget } from "../types.js";
 import { CAPITAL_CURRENCIES } from "./fleet-plans.js";
 import { ok, err, isUseFleetPlans } from "./helpers.js";
 import { SAFETY_DISCLAIMER } from "./meta.js";
@@ -98,7 +99,7 @@ export const FX_CURRENCIES = [
 ] as const;
 
 /**
- * The 16 event types accepted by Bybit Demo NEWS_TRADE.EVENT_TYPES
+ * The 16 event types accepted by Crypto (Bybit & Phemex) NEWS_TRADE.EVENT_TYPES
  * (12 AI reader event types + 4 venue announcement classes; `template_bots/crypto/core/news_trade.py`).
  */
 export const CRYPTO_NEWS_EVENT_TYPES = [
@@ -120,9 +121,153 @@ export const CRYPTO_NEWS_EVENT_TYPES = [
   "delisting_perp",
 ] as const;
 
-const NEWS_TRADE_DEMO_NOTICE =
-  "DEMO ONLY until live acceptance (SPEC 451 step 8): the backend refuses enabling NEWS_TRADE on real-money accounts, " +
-  "Phemex, or Bybit testnet/mainnet. Requires HEDGE_MODE enabled and martingale disabled (and NEWS_FILTER disabled on MT5).";
+/** Exchanges whose trading engines execute Multi-Take-Profit (`TRADING_PARAMS.TAKE_PROFIT_TARGETS`). */
+export const MULTI_TP_EXCHANGES = new Set(["mt5", "bybit", "phemex"]);
+
+/** Default MT5 swap-cost threshold when enabling `SWAP_FILTER` without specifying `max_swap`. */
+export const DEFAULT_MAX_SWAP = -5.0;
+
+/** Multi-TP target count & sum bounds matching backend `multi_tp.py`. */
+export const MIN_TAKE_PROFIT_TARGETS = 2;
+export const MAX_TAKE_PROFIT_TARGETS = 5;
+export const MULTI_TP_SIZE_SUM_TOLERANCE = 0.01;
+
+type DetectedAccountMode = "demo" | "testnet" | "live" | "unknown";
+
+function detectNewsTradeAccountMode(
+  bot: BotDetail | undefined,
+  engine: "mt5" | "bybit" | "phemex",
+): { mode: DetectedAccountMode; label: string; detail: string } {
+  const cfg = bot?.config || {};
+  const rawBot = bot as Record<string, unknown> | undefined;
+
+  if (engine === "phemex") {
+    return {
+      mode: "live",
+      label: "LIVE (real-money)",
+      detail: "Phemex mainnet (Phemex has no demo environment — trades real funds)",
+    };
+  }
+
+  if (engine === "bybit") {
+    const rawNetwork = typeof cfg.NETWORK === "string" ? cfg.NETWORK : "";
+    const lower = rawNetwork.toLowerCase();
+    if (lower === "demo") {
+      return {
+        mode: "demo",
+        label: "DEMO",
+        detail: "Bybit Demo account (NETWORK='demo')",
+      };
+    }
+    if (lower === "testnet") {
+      return {
+        mode: "testnet",
+        label: "TESTNET",
+        detail: "Bybit Testnet account (NETWORK='testnet')",
+      };
+    }
+    return {
+      mode: "live",
+      label: "LIVE (real-money)",
+      detail: `Bybit Mainnet account (NETWORK='${rawNetwork || "mainnet (default)"}')`,
+    };
+  }
+
+  // MT5
+  const explicitIsDemo =
+    typeof rawBot?.is_demo === "boolean"
+      ? rawBot.is_demo
+      : typeof cfg.IS_DEMO === "boolean"
+        ? cfg.IS_DEMO
+        : typeof cfg.is_demo === "boolean"
+          ? cfg.is_demo
+          : undefined;
+  if (explicitIsDemo === true) {
+    return { mode: "demo", label: "DEMO", detail: "MT5 Demo account" };
+  }
+  if (explicitIsDemo === false) {
+    return { mode: "live", label: "LIVE (real-money)", detail: "MT5 Live real-money account" };
+  }
+
+  const accountType =
+    typeof rawBot?.account_type === "string"
+      ? rawBot.account_type.trim().toLowerCase()
+      : typeof cfg.ACCOUNT_TYPE === "string"
+        ? cfg.ACCOUNT_TYPE.trim().toLowerCase()
+        : "";
+  if (accountType === "demo") {
+    return { mode: "demo", label: "DEMO", detail: "MT5 Demo account" };
+  }
+  if (accountType === "live" || accountType === "real") {
+    return { mode: "live", label: "LIVE (real-money)", detail: "MT5 Live real-money account" };
+  }
+
+  const mt5Server = typeof cfg.MT5_SERVER === "string" ? cfg.MT5_SERVER.trim() : "";
+  if (mt5Server) {
+    if (/demo/i.test(mt5Server)) {
+      return { mode: "demo", label: "DEMO", detail: `MT5 Demo server (${mt5Server})` };
+    }
+    if (/live|real/i.test(mt5Server)) {
+      return { mode: "live", label: "LIVE (real-money)", detail: `MT5 Live server (${mt5Server})` };
+    }
+  }
+
+  return {
+    mode: "unknown",
+    label: "LIVE or DEMO (unverified — treat as LIVE real-money)",
+    detail:
+      "MT5 account mode could not be determined from bot config alone; verify whether the bound MT5 connection is Demo or Live before confirming",
+  };
+}
+
+export function validateMultiTpTargets(
+  enabled: boolean,
+  targets: TakeProfitTarget[] | undefined,
+): string | null {
+  if (!enabled && (targets === undefined || targets.length === 0)) {
+    return null;
+  }
+  if (!Array.isArray(targets) || targets.length === 0) {
+    return (
+      `When enabling Multi-Take-Profit, provide at least ${MIN_TAKE_PROFIT_TARGETS} targets ` +
+      `(and at most ${MAX_TAKE_PROFIT_TARGETS}) in targets.`
+    );
+  }
+  if (enabled && targets.length < MIN_TAKE_PROFIT_TARGETS) {
+    return (
+      `Multi-Take-Profit requires at least ${MIN_TAKE_PROFIT_TARGETS} targets when enabled ` +
+      `(got ${targets.length}). For a single take-profit, disable multiple_tp_enabled and use TRADING_PARAMS.TAKE_PROFIT_PCT.`
+    );
+  }
+  if (targets.length > MAX_TAKE_PROFIT_TARGETS) {
+    return `Multi-Take-Profit supports at most ${MAX_TAKE_PROFIT_TARGETS} targets (got ${targets.length}).`;
+  }
+
+  let totalSizePct = 0;
+  let prevProfitPct = 0;
+  for (let i = 0; i < targets.length; i += 1) {
+    const t = targets[i];
+    if (!Number.isFinite(t.profit_pct) || t.profit_pct <= 0) {
+      return `Target #${i + 1} must have finite profit_pct > 0 (got ${String(t.profit_pct)}).`;
+    }
+    if (i > 0 && t.profit_pct <= prevProfitPct) {
+      return (
+        `Targets must have strictly monotonically increasing profit_pct ` +
+        `(target #${i + 1} profit_pct=${t.profit_pct}% is not greater than target #${i} profit_pct=${prevProfitPct}%).`
+      );
+    }
+    if (!Number.isFinite(t.size_pct) || t.size_pct <= 0) {
+      return `Target #${i + 1} must have finite size_pct > 0 (got ${String(t.size_pct)}).`;
+    }
+    prevProfitPct = t.profit_pct;
+    totalSizePct += t.size_pct;
+  }
+
+  if (Math.abs(totalSizePct - 100) > MULTI_TP_SIZE_SUM_TOLERANCE) {
+    return `Target size_pct values must sum to 100% (got ${totalSizePct.toFixed(2)}%).`;
+  }
+  return null;
+}
 
 function isSection(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -209,8 +354,8 @@ IMPORTANT: Never ask for or accept exchange API keys/secrets — users enter tho
 
 TWO-STEP CONFIRMATION: Call without confirm to preview changes and see risk warnings. Call with confirm: true to apply.
 The config is merged into the stored one, so send only the keys you change, nested as segnals_get_bot shows them, e.g. { TRADING_PARAMS: { LEVERAGE: 5 } }.
-The preview reads the bot (scope read:bots) to warn about the config it would hold after the update: martingale enabled, leverage above 10x, stop-loss missing or 0.
-For validated configuration of declared capital, chart-pattern trading (PATTERN_RECOGNITION on MT5, Bybit, or Phemex), demo news trading (NEWS_TRADE), or MT5 news pause (NEWS_FILTER), prefer segnals_set_bot_capital, segnals_set_pattern_recognition, segnals_set_news_trade, and segnals_set_news_filter.
+The preview reads the bot (scope read:bots) to warn about the config it would hold after the update: martingale/hedge martingale enabled, leverage above 10x, stop-loss missing or 0, grid without basket stop-loss, and news trading with tight HEDGE_SL_PCT (< 0.25%).
+For validated configuration of declared capital, chart-pattern trading (PATTERN_RECOGNITION on MT5, Bybit, or Phemex), universal news trading (NEWS_TRADE on MT5, Bybit, or Phemex Demo/Live), MT5 news pause (NEWS_FILTER), MT5 swap cost filter (SWAP_FILTER), or multi-take-profit (TAKE_PROFIT_TARGETS), prefer segnals_set_bot_capital, segnals_set_pattern_recognition, segnals_set_news_trade, segnals_set_news_filter, segnals_set_swap_filter, and segnals_set_multi_tp.
 IMPORTANT: Never include exchange API keys/secrets in the config — users enter those in the dashboard.`,
     {
       bot_id: z.number().int().positive().describe("Bot ID to update"),
@@ -825,21 +970,21 @@ NOTE: PATTERN_RECOGNITION.SELECTION_MODE is NOT read by either the MT5 or Crypto
   // ── segnals_set_news_trade ✋ ──
   server.tool(
     "segnals_set_news_trade",
-    `Configure news trading (NEWS_TRADE) on a DEMO MT5 or Bybit Demo bot. Requires scope: write:bots.
+    `Configure universal news trading (NEWS_TRADE) on an MT5, Bybit, or Phemex bot (Demo and Live accounts). Requires scope: write:bots.
 
-TWO-STEP CONFIRMATION: Call without confirm (or confirm: false) to preview. Call with confirm: true to apply.
-DEMO-ONLY SAFETY RULE: News trading is restricted to DEMO accounts only until live acceptance (SPEC 451 step 8). The backend refuses enabling NEWS_TRADE on real-money accounts, Phemex, or Bybit testnet/mainnet.
+TWO-STEP CONFIRMATION: Call without confirm (or confirm: false) to preview — the preview explicitly states whether the target bot is Demo or Live (real-money risk disclosure). Call with confirm: true to apply.
+SUPPORTED VENUES: MT5 (Demo & Live), Bybit (demo, testnet, mainnet), and Phemex (mainnet). Protected real-money accounts remain refused on staging/unidentified deployments.
 PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGALE.ENABLED and HEDGE_MARTINGALE_ENABLED) must be off, and on MT5 the news pause (NEWS_FILTER) must be off. While NEWS_TRADE is enabled, the bot opens news hedge-pair entries ONLY.
 - engine="mt5" (ForexFactory economic calendar): accepts impact (high/medium/low/holiday), currencies (up to 20 FX codes; [] = from symbol), entry_delay_seconds (0–300, default 0), entry_window_seconds (15–600, default 120), max_spread_pct (0.001–2.0, default 0.10), time_exit_minutes (1–240, default 30).
-- engine="bybit" (Bybit Demo crypto news intake): accepts event_types (12 AI types + 4 venue listing/delisting classes), max_age_seconds (30–900, default 180), time_exit_minutes (1–240, default 60), min_confidence (0–1, default 0.7).`,
+- engine="bybit" | "phemex" (crypto news intake): accepts event_types (12 AI types + 4 venue listing/delisting classes), max_age_seconds (30–900, default 180), time_exit_minutes (1–240, default 60), min_confidence (0–1, default 0.7).`,
     {
       bot_id: z.number().int().positive().max(MOST_BOT_ID).describe("Bot ID to configure"),
       engine: z
-        .enum(["mt5", "bybit"])
-        .describe('Engine for NEWS_TRADE: "mt5" (MT5 Demo) or "bybit" (Bybit Demo; Phemex has no demo)'),
+        .enum(["mt5", "bybit", "phemex"])
+        .describe('Engine for NEWS_TRADE: "mt5", "bybit", or "phemex" (Demo and Live accounts supported)'),
       enabled: z
         .boolean()
-        .describe("Enable or disable NEWS_TRADE.ENABLED (Demo accounts only until live acceptance)"),
+        .describe("Enable or disable NEWS_TRADE.ENABLED (Demo and Live accounts supported)"),
       // MT5-only fields
       impact: z
         .array(z.enum(NEWS_IMPACTS))
@@ -872,26 +1017,26 @@ PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGA
         .max(2.0)
         .optional()
         .describe("MT5 only: widest spread in percent of price at which a news entry is sent (0.001–2.0, default 0.10)"),
-      // Bybit-only fields
+      // Crypto-only fields (Bybit & Phemex)
       event_types: z
         .array(z.enum(CRYPTO_NEWS_EVENT_TYPES))
         .min(1)
         .optional()
-        .describe("Bybit only: labelled event types that trigger an entry (12 AI types + 4 venue listing/delisting classes)"),
+        .describe("Bybit/Phemex only: labelled event types that trigger an entry (12 AI types + 4 venue listing/delisting classes)"),
       max_age_seconds: z
         .number()
         .int()
         .min(30)
         .max(900)
         .optional()
-        .describe("Bybit only: oldest an event may be in seconds since publication (30–900, default 180)"),
+        .describe("Bybit/Phemex only: oldest an event may be in seconds since publication (30–900, default 180)"),
       min_confidence: z
         .number()
         .finite()
         .min(0)
         .max(1)
         .optional()
-        .describe("Bybit only: minimum AI label confidence 0–1 (default 0.7)"),
+        .describe("Bybit/Phemex only: minimum AI label confidence 0–1 (default 0.7)"),
       // Shared
       time_exit_minutes: z
         .number()
@@ -899,11 +1044,11 @@ PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGA
         .min(1)
         .max(240)
         .optional()
-        .describe("Minutes after entry to close open news positions (1–240; default 30 on MT5, 60 on Bybit)"),
+        .describe("Minutes after entry to close open news positions (1–240; default 30 on MT5, 60 on Bybit/Phemex)"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
     },
     {
-      title: "Configure Demo News Trading",
+      title: "Configure News Trading",
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
@@ -933,23 +1078,23 @@ PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGA
           entry_window_seconds !== undefined ? "entry_window_seconds" : null,
           max_spread_pct !== undefined ? "max_spread_pct" : null,
         ].filter((k): k is string => k !== null);
-        const bybitOnlyProvided = [
+        const cryptoOnlyProvided = [
           event_types !== undefined ? "event_types" : null,
           max_age_seconds !== undefined ? "max_age_seconds" : null,
           min_confidence !== undefined ? "min_confidence" : null,
         ].filter((k): k is string => k !== null);
 
-        if (engine === "mt5" && bybitOnlyProvided.length > 0) {
+        if (engine === "mt5" && cryptoOnlyProvided.length > 0) {
           return err(
             new Error(
-              `Nothing was written. ${bybitOnlyProvided.join(", ")} are Bybit NEWS_TRADE settings and are not valid for engine="mt5".`,
+              `Nothing was written. ${cryptoOnlyProvided.join(", ")} are Crypto (Bybit/Phemex) NEWS_TRADE settings and are not valid for engine="mt5".`,
             ),
           );
         }
-        if (engine === "bybit" && mt5OnlyProvided.length > 0) {
+        if ((engine === "bybit" || engine === "phemex") && mt5OnlyProvided.length > 0) {
           return err(
             new Error(
-              `Nothing was written. ${mt5OnlyProvided.join(", ")} are MT5 NEWS_TRADE settings and are not valid for engine="bybit".`,
+              `Nothing was written. ${mt5OnlyProvided.join(", ")} are MT5 NEWS_TRADE settings and are not valid for engine="${engine}".`,
             ),
           );
         }
@@ -973,9 +1118,6 @@ PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGA
 
         if (!confirm) {
           const warnings: string[] = [];
-          if (enabled) {
-            warnings.push(`⚠️ ${NEWS_TRADE_DEMO_NOTICE}`);
-          }
 
           let bot: BotDetail | undefined;
           try {
@@ -985,12 +1127,22 @@ PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGA
             if (isUseFleetPlans(error)) return err(error);
           }
 
+          const accountInfo = detectNewsTradeAccountMode(bot, engine);
+
+          if (enabled && accountInfo.mode !== "demo" && accountInfo.mode !== "testnet") {
+            warnings.push(
+              `⚠️ REAL-MONEY RISK DISCLOSURE (${accountInfo.label}): ${accountInfo.detail}. ` +
+                "Enabling NEWS_TRADE will open automated news hedge-pair positions on this bot; " +
+                "news releases can cause sharp volatility, spread widening, and slippage beyond planned stop distances.",
+            );
+          }
+
           if (bot && enabled) {
             const storedExchange = bot.exchange.toLowerCase();
             if (storedExchange !== engine) {
               warnings.push(
                 `⚠️ Bot #${bot_id} is on ${storedExchange.toUpperCase()}, not ${engine.toUpperCase()}. ` +
-                  "Pass the matching engine (note: Phemex does not support NEWS_TRADE).",
+                  "Pass the matching engine (mt5, bybit, or phemex).",
               );
             }
             const storedCfg = bot.config || {};
@@ -1007,32 +1159,26 @@ PREREQUISITES (enforced by backend): HEDGE_MODE must be on, martingale (MARTINGA
                 "⚠️ Martingale is enabled on this bot. The backend refuses enabling NEWS_TRADE while MARTINGALE.ENABLED or HEDGE_MARTINGALE_ENABLED is on.",
               );
             }
-            if (engine === "mt5") {
-              if (isSection(storedCfg.NEWS_FILTER) && isTruthyFlag(storedCfg.NEWS_FILTER.ENABLED)) {
-                warnings.push(
-                  "⚠️ NEWS_FILTER (news pause) is enabled on this bot. The backend refuses enabling MT5 NEWS_TRADE while NEWS_FILTER is on.",
-                );
-              }
-              const hedgeSl = toFiniteNumber(storedCfg.HEDGE_SL_PCT);
-              if (hedgeSl !== undefined && hedgeSl < 0.25) {
-                warnings.push(
-                  `⚠️ HEDGE_SL_PCT is ${hedgeSl}% (< 0.25%): tight stops around news releases can experience slippage beyond planned risk.`,
-                );
-              }
-            } else {
-              const network = typeof storedCfg.NETWORK === "string" ? storedCfg.NETWORK : "";
-              if (network.toLowerCase() !== "demo") {
-                warnings.push(
-                  `⚠️ Bot NETWORK is '${network || "(unset/mainnet)"}'. Bybit NEWS_TRADE works on NETWORK='demo' only; the backend will refuse non-demo accounts.`,
-                );
-              }
+            if (engine === "mt5" && isSection(storedCfg.NEWS_FILTER) && isTruthyFlag(storedCfg.NEWS_FILTER.ENABLED)) {
+              warnings.push(
+                "⚠️ NEWS_FILTER (news pause) is enabled on this bot. The backend refuses enabling MT5 NEWS_TRADE while NEWS_FILTER is on.",
+              );
+            }
+            const hedgeSl = toFiniteNumber(storedCfg.HEDGE_SL_PCT);
+            if (hedgeSl !== undefined && hedgeSl < 0.25) {
+              warnings.push(
+                `⚠️ HEDGE_SL_PCT is ${hedgeSl}% (< 0.25%): tight stops around news releases can experience slippage beyond planned risk.`,
+              );
             }
           }
 
           return ok({
             action: "set_news_trade",
+            account_mode: accountInfo.mode,
+            account_mode_label: accountInfo.label,
             preview:
-              `Will ${enabled ? "enable" : "disable"} ${engine.toUpperCase()} NEWS_TRADE on bot #${bot_id}. ` +
+              `Will ${enabled ? "enable" : "disable"} ${engine.toUpperCase()} NEWS_TRADE on bot #${bot_id} ` +
+              `[${accountInfo.label} — ${accountInfo.detail}]. ` +
               (enabled ? "While enabled, the bot opens news hedge-pair entries only." : ""),
             written: config,
             warnings,
@@ -1130,6 +1276,226 @@ Writes NEWS_FILTER.{ENABLED, IMPACT, MINUTES_BEFORE, MINUTES_AFTER, CURRENCIES}.
           message: result.msg,
           ...(result.warning ? { warning: result.warning } : {}),
           note: "If the bot is running, restart it to be sure the news-pause settings are applied.",
+        });
+      } catch (error) {
+        return err(error);
+      }
+    },
+  );
+
+  // ── segnals_set_swap_filter (no confirmation — risk-reducing MT5 overnight swap cost filter) ──
+  server.tool(
+    "segnals_set_swap_filter",
+    `Configure the MT5 overnight swap cost filter (SWAP_FILTER) on an MT5 bot. Requires scope: write:bots.
+
+No confirmation required: filtering out entries whose broker overnight swap rate is worse (lower) than MAX_SWAP only reduces cost/carry exposure; open positions, stops, trailing, break-even, and protections continue normally.
+MT5 ONLY: Refuses non-MT5 bots when exchange is readable; Crypto engines (Bybit/Phemex) do not read SWAP_FILTER.
+Writes SWAP_FILTER: { ENABLED: boolean, MAX_SWAP: number } (max_swap must be finite and <= 0; default -5.0 in the broker's swap unit).`,
+    {
+      bot_id: z.number().int().positive().max(MOST_BOT_ID).describe("MT5 Bot ID to configure"),
+      enabled: z.boolean().describe("Enable or disable the MT5 overnight swap cost filter (SWAP_FILTER.ENABLED)"),
+      max_swap: z
+        .number()
+        .finite()
+        .max(0)
+        .optional()
+        .describe(
+          "Lowest overnight swap rate allowed in the broker's swap unit (must be finite and <= 0; default -5.0). " +
+            "Entries whose side has a swap lower (more negative) than max_swap are rejected.",
+        ),
+    },
+    {
+      title: "Configure MT5 Swap Cost Filter",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    async ({ bot_id, enabled, max_swap }) => {
+      try {
+        if (max_swap !== undefined && (!Number.isFinite(max_swap) || max_swap > 0)) {
+          return err(
+            new Error(
+              `Nothing was written. max_swap must be a finite number <= 0 (got ${String(max_swap)}).`,
+            ),
+          );
+        }
+
+        // Best-effort exchange verification when read:bots is available; refuse non-MT5 bots cleanly.
+        try {
+          const data = await client.get<{ bot: BotDetail } | BotDetail>(`/bots/${bot_id}`);
+          const bot = "bot" in data ? data.bot : data;
+          const exchange = typeof bot?.exchange === "string" ? bot.exchange.trim().toLowerCase() : "";
+          if (exchange && exchange !== "mt5") {
+            return err(
+              new Error(
+                `Nothing was written. Bot #${bot_id} is on ${exchange.toUpperCase()}; SWAP_FILTER is MT5-only.`,
+              ),
+            );
+          }
+        } catch (error) {
+          if (isUseFleetPlans(error)) return err(error);
+          // Proceed if read:bots is not granted or bot lookup is unavailable; PUT /bots/<id> handles auth.
+        }
+
+        const block: Record<string, unknown> = { ENABLED: enabled };
+        if (max_swap !== undefined) {
+          block.MAX_SWAP = max_swap;
+        } else if (enabled) {
+          block.MAX_SWAP = DEFAULT_MAX_SWAP;
+        }
+
+        const config = { SWAP_FILTER: block };
+
+        const result = await client.put<{ msg: string; warning?: string }>(`/bots/${bot_id}`, {
+          config,
+          client: "mcp",
+        });
+
+        return ok({
+          action: "set_swap_filter",
+          executed: true,
+          bot_id,
+          written: config,
+          message: result.msg,
+          ...(result.warning ? { warning: result.warning } : {}),
+          note: "If the bot is running, restart it to be sure the swap filter settings are applied.",
+        });
+      } catch (error) {
+        return err(error);
+      }
+    },
+  );
+
+  // ── segnals_set_multi_tp ✋ ──
+  server.tool(
+    "segnals_set_multi_tp",
+    `Configure Multi-Take-Profit partial profit targets (TRADING_PARAMS.multiple_tp_enabled and TRADING_PARAMS.TAKE_PROFIT_TARGETS) on an MT5, Bybit, or Phemex bot. Requires scope: write:bots.
+
+TWO-STEP CONFIRMATION: Call without confirm (or confirm: false) to preview targets and risk notes. Call with confirm: true to apply.
+SUPPORTED EXCHANGES: MT5, Bybit, and Phemex.
+STRICT VALIDATION (when enabled=true):
+- Provide between 2 and 5 targets: Array<{ profit_pct: number, size_pct: number }>.
+- Every profit_pct must be finite and > 0, and strictly monotonically increasing (TP1 < TP2 < ...).
+- Every size_pct must be finite and > 0, and all size_pct values must sum to 100% (within ±0.01% tolerance).
+When enabled=false, targets is optional and the bot falls back to single TRADING_PARAMS.TAKE_PROFIT_PCT.`,
+    {
+      bot_id: z.number().int().positive().max(MOST_BOT_ID).describe("Bot ID to configure (MT5, Bybit, or Phemex)"),
+      enabled: z
+        .boolean()
+        .describe("Enable or disable Multi-Take-Profit (TRADING_PARAMS.multiple_tp_enabled)"),
+      targets: z
+        .array(
+          z.object({
+            profit_pct: z
+              .number()
+              .finite()
+              .positive()
+              .describe("Take-profit distance from entry in percent (> 0; strictly increasing across targets)"),
+            size_pct: z
+              .number()
+              .finite()
+              .positive()
+              .max(100)
+              .describe("Percentage of initial position size to close at this target (> 0; all targets must sum to 100)"),
+          }),
+        )
+        .max(MAX_TAKE_PROFIT_TARGETS)
+        .optional()
+        .describe(
+          "Ordered list of 2–5 take-profit targets ({ profit_pct, size_pct }) written to TRADING_PARAMS.TAKE_PROFIT_TARGETS. Required when enabled=true.",
+        ),
+      confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
+    },
+    {
+      title: "Configure Multi-Take-Profit",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    async ({ bot_id, enabled, targets, confirm }) => {
+      try {
+        const validationError = validateMultiTpTargets(enabled, targets);
+        if (validationError !== null) {
+          return err(new Error(`Nothing was written. ${validationError}`));
+        }
+
+        let bot: BotDetail | undefined;
+        try {
+          const data = await client.get<{ bot: BotDetail } | BotDetail>(`/bots/${bot_id}`);
+          bot = "bot" in data ? data.bot : data;
+        } catch (error) {
+          if (isUseFleetPlans(error)) return err(error);
+        }
+
+        if (bot) {
+          const exchange = typeof bot.exchange === "string" ? bot.exchange.trim().toLowerCase() : "";
+          if (exchange && !MULTI_TP_EXCHANGES.has(exchange)) {
+            return err(
+              new Error(
+                `Nothing was written. Bot #${bot_id} is on unsupported exchange '${bot.exchange}'. ` +
+                  "Multi-Take-Profit is supported only on mt5, bybit, and phemex bots.",
+              ),
+            );
+          }
+        }
+
+        const tradingParams: Record<string, unknown> = {
+          multiple_tp_enabled: enabled,
+        };
+        if (targets !== undefined) {
+          tradingParams.TAKE_PROFIT_TARGETS = targets.map((t) => ({
+            profit_pct: t.profit_pct,
+            size_pct: t.size_pct,
+          }));
+        }
+
+        const config = { TRADING_PARAMS: tradingParams };
+
+        if (!confirm) {
+          const warnings: string[] = [];
+          const targetSummary =
+            targets && targets.length > 0
+              ? targets.map((t, idx) => `TP${idx + 1}: +${t.profit_pct}% (${t.size_pct}%)`).join(", ")
+              : undefined;
+
+          if (bot?.status === "running") {
+            warnings.push(
+              "⚠️ Bot is currently running: open positions keep their existing orders; restart the bot after applying if needed for the engine to reload the updated targets.",
+            );
+          }
+
+          return ok({
+            action: "set_multi_tp",
+            preview:
+              `Will ${enabled ? "enable" : "disable"} Multi-Take-Profit on bot #${bot_id}` +
+              (bot?.exchange ? ` (${bot.exchange.toUpperCase()})` : "") +
+              (targetSummary ? ` with targets: ${targetSummary}` : "") +
+              (enabled
+                ? "."
+                : ". The bot will use single TRADING_PARAMS.TAKE_PROFIT_PCT."),
+            written: config,
+            warnings,
+            disclaimer: SAFETY_DISCLAIMER,
+            instruction: "To proceed, call segnals_set_multi_tp again with confirm: true",
+          });
+        }
+
+        const result = await client.put<{ msg: string; warning?: string }>(`/bots/${bot_id}`, {
+          config,
+          client: "mcp",
+        });
+
+        return ok({
+          action: "set_multi_tp",
+          executed: true,
+          bot_id,
+          written: config,
+          message: result.msg,
+          ...(result.warning ? { warning: result.warning } : {}),
+          disclaimer: SAFETY_DISCLAIMER,
+          note: "If the bot is running, restart it to be sure the multi-take-profit configuration is applied.",
         });
       } catch (error) {
         return err(error);

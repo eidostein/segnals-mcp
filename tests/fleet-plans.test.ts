@@ -874,7 +874,7 @@ describe("Fleet plans", () => {
       const old = tools.filter((tool) => !SPEC_453_TOOLS.includes(tool.name));
       const sending: string[] = [];
 
-      expect(old).toHaveLength(31 + 7);
+      expect(old).toHaveLength(31 + 11);
       for (const tool of old) {
         const before = fetchMock.mock.calls.length;
         const result = await call(mcp, tool.name, argumentsFor(tool.inputSchema as JsonSchema));
@@ -899,7 +899,7 @@ describe("Fleet plans", () => {
       }
 
       // Every tool but the two that answer locally sent its request and was walked.
-      expect(sending).toHaveLength(29 + 7);
+      expect(sending).toHaveLength(29 + 11);
       expect(
         old
           .map((tool) => tool.name)
@@ -919,7 +919,7 @@ describe("Fleet plans", () => {
       );
       const reading: string[] = [];
 
-      expect(previews).toHaveLength(8 + 3);
+      expect(previews).toHaveLength(8 + 4);
       for (const tool of previews) {
         const schema = tool.inputSchema as JsonSchema;
         const args: Record<string, unknown> = { ...argumentsFor(schema), confirm: false };
@@ -940,6 +940,7 @@ describe("Fleet plans", () => {
         "segnals_copy_strategy",
         "segnals_delete_bot",
         "segnals_set_bot_capital",
+        "segnals_set_multi_tp",
         "segnals_set_news_trade",
         "segnals_set_pattern_recognition",
         "segnals_update_bot",

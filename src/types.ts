@@ -150,3 +150,95 @@ export interface NotificationPreferences {
   weekly_summary?: { enabled: boolean; day: string; hour_utc: number };
   [key: string]: unknown;
 }
+
+/** Single account portfolio circuit-breaker limit from GET /api/user/risk-limits */
+export interface AccountRiskLimit {
+  id: number;
+  exchange: string;
+  account_scope: string;
+  enabled: boolean;
+  daily_max_loss_pct: number | null;
+  weekly_max_loss_pct: number | null;
+  daily_max_loss_usd: number | null;
+  auto_pause_bots: boolean;
+  tripped_at: string | null;
+  reset_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  bot_count: number;
+  reference_equity_usd: number | null;
+  daily_pnl_usd: number;
+  weekly_pnl_usd: number;
+  daily_loss_usd: number;
+  weekly_loss_usd: number;
+  daily_loss_pct: number | null;
+  weekly_loss_pct: number | null;
+  is_tripped: boolean;
+  newly_tripped: boolean;
+  latched_trip: boolean;
+  tripped_reason: string | null;
+  tripped_detail: string | null;
+  headroom_pct: number | null;
+  [key: string]: unknown;
+}
+
+/** Response from GET /api/user/risk-limits */
+export interface AccountRiskLimitsResponse {
+  status?: string;
+  evaluated_at: string;
+  limits: AccountRiskLimit[];
+  [key: string]: unknown;
+}
+
+/** Sanitized TradingView webhook delivery record from GET /api/bots/<id>/tv-webhook/status */
+export interface TvWebhookDelivery {
+  received_at: string | null;
+  status: string | null;
+  reason: string | null;
+  action: string | null;
+  symbol: string | null;
+  signal_id: string | null;
+  auth_mode: string | null;
+}
+
+/** Consumer status counters from GET /api/bots/<id>/tv-webhook/status */
+export interface TvWebhookConsumerStatus {
+  executed_count: number;
+  rejected_count: number;
+  last_signal_id: string | null;
+  last_action: string | null;
+  last_symbol: string | null;
+  last_status: string | null;
+  last_reason: string | null;
+  last_processed_at: string | null;
+}
+
+/** Secret-free operational status from GET /api/bots/<id>/tv-webhook/status */
+export interface TvWebhookStatusResponse {
+  configured: boolean;
+  bot_id: number;
+  bot_status: string;
+  enabled: boolean;
+  enforce_tv_ip_allowlist: boolean;
+  allowed_actions: string[];
+  supported_payload_actions?: string[];
+  max_signal_age_sec: number | null;
+  apply_tech_filters?: boolean | null;
+  last_received_at?: string | null;
+  rotated_at?: string | null;
+  created_at?: string | null;
+  queue_depth: number;
+  queue_ttl_sec: number;
+  executed_count: number;
+  rejected_count: number;
+  telemetry_available?: boolean;
+  consumer_status: TvWebhookConsumerStatus;
+  recent_deliveries: TvWebhookDelivery[];
+  [key: string]: unknown;
+}
+
+/** Multi-take-profit target entry for TRADING_PARAMS.TAKE_PROFIT_TARGETS */
+export interface TakeProfitTarget {
+  profit_pct: number;
+  size_pct: number;
+}

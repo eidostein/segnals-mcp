@@ -44,6 +44,13 @@ export function argumentsFor(schema: JsonSchema, account?: string): Record<strin
   for (const name of schema.required ?? []) {
     args[name] = sample(schema.properties?.[name] ?? {});
   }
+  // segnals_set_multi_tp requires valid monotonic targets summing to 100% when enabled=true.
+  if (schema.properties?.targets) {
+    args.targets = [
+      { profit_pct: 1, size_pct: 50 },
+      { profit_pct: 2, size_pct: 50 },
+    ];
+  }
   if (schema.properties?.confirm) args.confirm = true;
   if (account !== undefined) args.account = account;
   return args;

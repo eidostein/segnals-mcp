@@ -11,6 +11,49 @@ export const DOCS_URL = "https://segnals.com/docs/mcp-and-ai-agents";
 export const WEBSITE_URL = "https://segnals.com";
 export const GITHUB_URL = "https://github.com/eidostein/segnals-mcp";
 export const GLAMA_URL = "https://glama.ai/mcp/connectors/io.github.eidostein/segnals-mcp";
+export const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@segnalsapp";
+
+export interface SetupVideo {
+  readonly lang: "en" | "de";
+  readonly langLabel: string;
+  readonly name: string;
+  readonly description: string;
+  readonly duration: string;
+  readonly durationDisplay: string;
+  readonly uploadDate: string;
+  readonly watchUrl: string;
+  readonly embedUrl: string;
+  readonly thumbnailUrl: string;
+}
+
+export const SETUP_VIDEOS: readonly SetupVideo[] = [
+  {
+    lang: "en",
+    langLabel: "English",
+    name: "Claude, ChatGPT & Antigravity MCP Trading Bot Setup (OAuth)",
+    description:
+      "Official 2-click Hosted OAuth 2.1 + PKCE setup walkthrough for connecting Segnals MCP to Claude, ChatGPT, and Antigravity.",
+    duration: "PT3M20S",
+    durationDisplay: "3:20",
+    uploadDate: "2026-12-16T00:00:00Z",
+    watchUrl: "https://www.youtube.com/watch?v=vNk04i5qi60",
+    embedUrl: "https://www.youtube-nocookie.com/embed/vNk04i5qi60",
+    thumbnailUrl: "https://i.ytimg.com/vi/vNk04i5qi60/hqdefault.jpg",
+  },
+  {
+    lang: "de",
+    langLabel: "Deutsch",
+    name: "MCP Trading-Bot: Claude, ChatGPT & Antigravity (OAuth Setup)",
+    description:
+      "Offizielle Anleitung zum 2-Klick Hosted OAuth 2.1 + PKCE Setup von Segnals MCP mit Claude, ChatGPT und Antigravity.",
+    duration: "PT2M42S",
+    durationDisplay: "2:42",
+    uploadDate: "2026-12-16T00:00:00Z",
+    watchUrl: "https://www.youtube.com/watch?v=q_B50rY0mz0",
+    embedUrl: "https://www.youtube-nocookie.com/embed/q_B50rY0mz0",
+    thumbnailUrl: "https://i.ytimg.com/vi/q_B50rY0mz0/hqdefault.jpg",
+  },
+] as const;
 
 export const ROOT_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Cache-Control": "no-store",
@@ -44,6 +87,7 @@ export interface RootDescriptor {
     website: string;
     github: string;
     glama: string;
+    youtube: string;
   };
 }
 
@@ -89,7 +133,38 @@ export function buildRootDescriptor(input: RootPageInput): RootDescriptor {
       website: WEBSITE_URL,
       github: GITHUB_URL,
       glama: GLAMA_URL,
+      youtube: YOUTUBE_CHANNEL_URL,
     },
+  };
+}
+
+/** Build Schema.org JSON-LD graph (`Organization` + `VideoObject` entries) for the landing page. */
+export function buildLandingJsonLd(): Record<string, unknown> {
+  const publisher = {
+    "@type": "Organization",
+    "@id": `${WEBSITE_URL}/#organization`,
+    name: "Segnals",
+    url: WEBSITE_URL,
+    sameAs: [WEBSITE_URL, GITHUB_URL, GLAMA_URL, YOUTUBE_CHANNEL_URL],
+  };
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      publisher,
+      ...SETUP_VIDEOS.map((video) => ({
+        "@type": "VideoObject",
+        name: video.name,
+        description: video.description,
+        inLanguage: video.lang,
+        duration: video.duration,
+        uploadDate: video.uploadDate,
+        thumbnailUrl: [video.thumbnailUrl],
+        contentUrl: video.watchUrl,
+        embedUrl: video.embedUrl,
+        publisher: { "@id": publisher["@id"] },
+      })),
+    ],
   };
 }
 
@@ -101,6 +176,22 @@ export function renderLandingPage(input: RootPageInput): string {
   const toolCount = escapeHtml(String(input.toolCount));
   const statusText = input.ready ? "Online · OAuth 2.1 + PKCE" : "Starting · OAuth 2.1 + PKCE";
   const statusClass = input.ready ? "badge-online" : "badge-starting";
+  const jsonLd = JSON.stringify(buildLandingJsonLd()).replace(/</g, "\\u003c");
+  const videoCardsHtml = SETUP_VIDEOS.map(
+    (video) => `          <li>
+            <a class="video-card" href="${escapeHtml(video.watchUrl)}" target="_blank" rel="noopener noreferrer">
+              <span class="video-play" aria-hidden="true">&#9654;</span>
+              <span class="video-meta">
+                <span class="video-tags">
+                  <span class="video-lang">${escapeHtml(video.langLabel)}</span>
+                  <span class="video-duration">${escapeHtml(video.durationDisplay)}</span>
+                </span>
+                <span class="video-title">${escapeHtml(video.name)}</span>
+                <span class="video-cta">Watch on YouTube &rarr;</span>
+              </span>
+            </a>
+          </li>`,
+  ).join("\n");
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -108,6 +199,7 @@ export function renderLandingPage(input: RootPageInput): string {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Segnals Hosted MCP Server</title>
+  <script type="application/ld+json">${jsonLd}</script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     :root {
@@ -338,6 +430,79 @@ export function renderLandingPage(input: RootPageInput): string {
       margin-top: 2px;
       word-break: break-all;
     }
+    .videos {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 10px;
+    }
+    .video-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      text-decoration: none;
+      color: var(--text);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .video-card:hover, .video-card:focus-visible {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      outline: none;
+    }
+    .video-play {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+      color: #FFFFFF;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .video-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .video-tags {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .video-lang {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .video-duration {
+      color: var(--subtle);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .video-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .video-cta {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
     .footer {
       margin-top: 24px;
       padding-top: 18px;
@@ -401,6 +566,13 @@ export function renderLandingPage(input: RootPageInput): string {
         </div>
       </section>
 
+      <section class="section" aria-labelledby="videos-heading">
+        <h2 id="videos-heading" class="label">Setup Video Walkthroughs (OAuth 2.1)</h2>
+        <ul class="videos">
+${videoCardsHtml}
+        </ul>
+      </section>
+
       <section class="section" aria-labelledby="links-heading">
         <h2 id="links-heading" class="label">Discovery &amp; Documentation</h2>
         <ul class="links">
@@ -438,6 +610,12 @@ export function renderLandingPage(input: RootPageInput): string {
             <a href="${GLAMA_URL}" target="_blank" rel="noopener noreferrer">
               <span class="link-name">Glama Connector Directory</span>
               <span class="link-path">${GLAMA_URL}</span>
+            </a>
+          </li>
+          <li>
+            <a href="${YOUTUBE_CHANNEL_URL}" target="_blank" rel="noopener noreferrer">
+              <span class="link-name">Official YouTube Channel</span>
+              <span class="link-path">${YOUTUBE_CHANNEL_URL}</span>
             </a>
           </li>
         </ul>

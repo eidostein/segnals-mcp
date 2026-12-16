@@ -1,6 +1,6 @@
 # Segnals MCP Server
 
-Connect your Segnals trading account to your AI assistant — securely, by just talking. Connect in 2 clicks via the official **hosted connector** (`https://mcp.segnals.com/mcp`) in **Claude** or **ChatGPT** (Strict Read-Only Mode — no terminal, no manual API key), or run locally over `stdio` in **Antigravity, Cursor, and other local MCP clients** — all **46 tools** are available across the server.
+Connect your Segnals trading account to your AI assistant — securely, by just talking. Connect in 2 clicks via the official **hosted connector** (`https://mcp.segnals.com/mcp`) in **Claude** or **ChatGPT** (Strict Read-Only Mode — no terminal, no manual API key), or run locally over `stdio` in **Antigravity, Cursor, and other local MCP clients** — all **50 tools** are available across the server.
 
 [![CI Build Status](https://github.com/eidostein/segnals-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/eidostein/segnals-mcp/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -10,7 +10,7 @@ Connect your Segnals trading account to your AI assistant — securely, by just 
 
 *Built by [Segnals](https://segnals.com) · Secure Algorithmic Trading Ecosystem*
 
-Browse all 46 tools, inspect the quality score, or test online via [Glama MCP Directory](https://glama.ai/mcp/servers/eidostein/segnals-mcp) and [MCP Inspector](https://glama.ai/mcp/inspector).
+Browse all 50 tools, inspect the quality score, or test online via [Glama MCP Directory](https://glama.ai/mcp/servers/eidostein/segnals-mcp) and [MCP Inspector](https://glama.ai/mcp/inspector).
 
 ---
 
@@ -78,7 +78,7 @@ Here is how a conversation with an MCP-enabled agent flows:
 
 **Segnals** is an institutional-grade, multi-tenant algorithmic trading and AI ecosystem. It enables retail traders and quants to write, backtest, and deploy high-frequency trading (HFT) bots across cryptocurrency exchanges (via CCXT) and Forex brokers (via a custom MetaTrader 5 Redis bridge).
 
-The **Segnals MCP Server** (`v0.3.3`) is a thin, secure gateway designed for the Model Context Protocol (MCP). It exposes **46 tools** across two connection methods:
+The **Segnals MCP Server** (`v0.3.3`) is a thin, secure gateway designed for the Model Context Protocol (MCP). It exposes **50 tools** across two connection methods:
 
 *   **Hosted 2-Click Connector (`https://mcp.segnals.com/mcp`)**: For **Claude (`claude.ai`, Desktop, Mobile, Claude Code)** and **ChatGPT**. Sign in with your Segnals account, review the permissions, and start talking — no terminal commands and no manual API keys. Runs in **Strict Read-Only Mode** by default.
 *   **Local `stdio` Server**: For **Antigravity, Cursor, and other local MCP clients** (or when you need opt-in write/control scopes or multiple accounts). Run locally via Docker (`ghcr.io/eidostein/segnals-mcp:latest`) or a local build with a scoped API key from **Settings → API Keys**.
@@ -106,13 +106,13 @@ The **Segnals MCP Server** (`v0.3.3`) is a thin, secure gateway designed for the
 
 ## Features & Capability Overview
 
-The server exposes **46 distinct tools** and one resource template structured across the following trading features:
+The server exposes **50 distinct tools** and one resource template structured across the following trading features:
 
 *   **Several Accounts**: Hold one key per account under a label, list them, and name the account on every call.
-*   **Account & Meta**: Verify the key and read the account tier, subscription, and which exchanges are connected.
+*   **Account & Meta**: Verify the key and read the account tier, subscription, connected exchanges, and read-only portfolio circuit-breaker risk limits.
 *   **Stats**: Read the dashboard and profit/loss for a period (24h, 7d, 30d, all, or a date range), per-bot performance, and trades.
-*   **Life Cycle Control & Capital**: Create, update, start, stop, restart, and delete bots; read and declare bot trading capital.
-*   **Filters, Chart Patterns & News Trading**: Switch indicator gates (ADX, RSI, EMA, ATR), configure 14-pattern recognition (`PATTERN_RECOGNITION` — MT5, Bybit, and Phemex), MT5 news pause (`NEWS_FILTER`), and demo-only news trading (`NEWS_TRADE` — MT5 Demo & Bybit Demo).
+*   **Life Cycle Control, Capital & Multi-TP**: Create, update, start, stop, restart, and delete bots; read and declare bot trading capital; configure Multi-Take-Profit targets (`TAKE_PROFIT_TARGETS`); inspect secret-free TradingView webhook status.
+*   **Filters, Chart Patterns & News Trading**: Switch indicator gates (ADX, RSI, EMA, ATR), configure 14-pattern recognition (`PATTERN_RECOGNITION` — MT5, Bybit, and Phemex), MT5 news pause (`NEWS_FILTER`), MT5 swap cost filter (`SWAP_FILTER`), and universal news trading (`NEWS_TRADE` — MT5, Bybit, and Phemex Demo & Live).
 *   **Marketplace**: Browse listings, copy paid or free strategies, and manage public offerings.
 *   **Market Feed & Calendar**: Read the market newsfeed, ForexFactory economic calendar, and crypto/central-bank news intake items.
 *   **Settings Catalog**: Every setting of each engine (mt5, bybit, phemex, grid) with its type, unit, range, default, meaning and money flag, as a tool and as the resource `segnals://settings/{engine}`.
@@ -319,7 +319,7 @@ The following scopes can be granted to a connection or API key (the hosted conne
 | `read:bots` | Bots | ✅ Available | Your bots, live status, strategy configs, and execution logs. |
 | `read:marketplace` | Marketplace | ✅ Available | Browse published strategies and performance metrics. |
 | `read:news` | Market Feed | ✅ Available | Live economic calendar events, release actuals, and market news. |
-| `write:bots` | Bots | 🔒 Locked off | Create, update, and delete trading bots; set capital, indicator filters, pattern recognition, news pause, and demo news trading (local API key). |
+| `write:bots` | Bots | 🔒 Locked off | Create, update, and delete trading bots; set capital, multi-take-profit, indicator filters, swap cost filter, pattern recognition, news pause, and universal news trading (local API key). |
 | `control:bots` | Bots | 🔒 Locked off | Start, stop, and restart trading bots (local API key). |
 | `write:strategies` | Strategies | 🔒 Locked off | Create a bot with a full strategy configuration in one call (local API key). |
 | `write:marketplace` | Marketplace | 🔒 Locked off | Copy and publish marketplace strategies (local API key). |
@@ -334,7 +334,7 @@ For detailed information, see the [Authentication Documentation](docs/AUTHENTICA
 
 ## Tool Reference
 
-The following table summarizes the **46 tools** exposed by the Segnals MCP server. Every tool takes `account`, the label of the account to act on: optional with one account, required with several (except `segnals_list_accounts`, where it only narrows the list).
+The following table summarizes the **50 tools** exposed by the Segnals MCP server. Every tool takes `account`, the label of the account to act on: optional with one account, required with several (except `segnals_list_accounts`, where it only narrows the list).
 
 | Tool Name | Operation | Description | Required Scope | Confirmation |
 |---|---|---|---|---|
@@ -345,6 +345,7 @@ The following table summarizes the **46 tools** exposed by the Segnals MCP serve
 | `segnals_get_account` | Read | Account tier, subscription, and bot limits. | `read:account` | No |
 | `segnals_get_subscription` | Read | Subscription plan and billing status. | `read:account` | No |
 | `segnals_list_connections` | Read | Which exchanges are connected (yes/no only). | `read:account` | No |
+| `segnals_get_account_risk_limits` | Read | Portfolio circuit-breaker loss limits and live drawdown status (human-only edits in Settings UI). | `read:account` | No |
 | `segnals_get_dashboard` | Read | Dashboard overview for a period (timeframe or date range). | `read:stats` | No |
 | `segnals_get_pnl_summary` | Read | Total PnL, win rate, and trade count for a period. | `read:stats` | No |
 | `segnals_get_bot_performance` | Read | One bot's performance metrics. | `read:stats` | No |
@@ -353,15 +354,18 @@ The following table summarizes the **46 tools** exposed by the Segnals MCP serve
 | `segnals_get_bot` | Read | One bot's full config and status. | `read:bots` | No |
 | `segnals_get_bot_logs` | Read | One bot's execution logs. | `read:bots` | No |
 | `segnals_get_strategy_schema` | Read | One bot's current config: the settings that can be changed. | `read:bots` | No |
-| `segnals_explain_config` | Read | A bot's config with risk warnings (martingale, leverage above 10x, stop-loss). | `read:bots` | No |
+| `segnals_explain_config` | Read | A bot's config with risk warnings (martingale, hedge martingale, leverage above 10x, stop-loss, grid basket SL, tight news-trade SL). | `read:bots` | No |
 | `segnals_get_bot_capital` | Read | One bot's declared trading capital, drawdown floor, and capital history. | `read:bots` | No |
+| `segnals_get_tv_webhook_status` | Read | Secret-free TradingView webhook operational status, queue depth, and recent deliveries. | `read:bots` | No |
 | `segnals_create_bot` | Write | Create a new bot (starts stopped). | `write:bots` | ✋ **Yes** |
 | `segnals_update_bot` | Write | Change a bot's config or name. | `write:bots` | ✋ **Yes** |
 | `segnals_delete_bot` | Write | Permanently delete a bot. | `write:bots` | ✋ **Yes** |
 | `segnals_set_bot_capital` | Write | Declare a bot's trading capital and optional currency. | `write:bots` | ✋ **Yes** |
 | `segnals_set_pattern_recognition` | Write | Configure the 14 hardened chart patterns on MT5, Bybit, or Phemex bots (SELECTION_MODE unused). | `write:bots` | ✋ **Yes** |
-| `segnals_set_news_trade` | Write | Configure MT5 Demo or Bybit Demo news trading (demo-only until live acceptance). | `write:bots` | ✋ **Yes** |
+| `segnals_set_news_trade` | Write | Configure universal news trading (NEWS_TRADE) on MT5, Bybit, or Phemex Demo & Live accounts. | `write:bots` | ✋ **Yes** |
 | `segnals_set_news_filter` | Write | Configure the MT5 economic-calendar news pause (NEWS_FILTER). | `write:bots` | No |
+| `segnals_set_swap_filter` | Write | Configure the MT5 overnight swap cost filter (SWAP_FILTER). | `write:bots` | No |
+| `segnals_set_multi_tp` | Write | Configure Multi-Take-Profit targets (`TAKE_PROFIT_TARGETS`) on MT5, Bybit, or Phemex bots. | `write:bots` | ✋ **Yes** |
 | `segnals_start_bot` | Control | Start a bot. | `control:bots` | ✋ **Yes** |
 | `segnals_stop_bot` | Control | Stop a bot. | `control:bots` | No |
 | `segnals_restart_bot` | Control | Restart a bot. | `control:bots` | ✋ **Yes** |
@@ -374,7 +378,7 @@ The following table summarizes the **46 tools** exposed by the Segnals MCP serve
 | `segnals_publish_listing` | Write | Publish a bot as a marketplace listing (VIP). | `write:marketplace` | ✋ **Yes** |
 | `segnals_get_news` | Read | Market newsfeed. | `read:news` | No |
 | `segnals_get_news_calendar` | Read | Economic calendar (ForexFactory + BLS actuals) driving MT5 news pause and news trading. | `read:news` | No |
-| `segnals_get_news_items` | Read | Ingested crypto and central-bank news items backing Bybit Demo news trading. | `read:news` | No |
+| `segnals_get_news_items` | Read | Ingested crypto and central-bank news items backing Bybit and Phemex news trading. | `read:news` | No |
 | `segnals_get_notifications` | Read | Notification preferences. | `manage:notifications` | No |
 | `segnals_set_notifications` | Write | Update notification preferences. | `manage:notifications` | No |
 | `segnals_get_settings_catalog` | Read | Every setting of an engine: path, type, unit, range, default, meaning, money flag. | any valid key | No |
@@ -499,7 +503,7 @@ Read [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt) first. These files contain 
 
 ## Roadmap
 
-*   [x] **Hosted 2-Click Connector** — delivered in **`v0.3.0`** ([#8](https://github.com/eidostein/segnals-mcp/pull/8) / [#14](https://github.com/eidostein/segnals-mcp/pull/14)): official hosted connector at `https://mcp.segnals.com/mcp` (`SEGNALS_MCP_TRANSPORT=http`, [docs/HOSTED.md](docs/HOSTED.md)) backed by the same **46 tools** engine. Connect from Claude (`claude.ai`, Desktop, Mobile, Claude Code) or ChatGPT in 2 clicks with nothing installed. *(Delivered in `v0.3.0`)*
+*   [x] **Hosted 2-Click Connector** — delivered in **`v0.3.0`** ([#8](https://github.com/eidostein/segnals-mcp/pull/8) / [#14](https://github.com/eidostein/segnals-mcp/pull/14)): official hosted connector at `https://mcp.segnals.com/mcp` (`SEGNALS_MCP_TRANSPORT=http`, [docs/HOSTED.md](docs/HOSTED.md)) backed by the same **50 tools** engine. Connect from Claude (`claude.ai`, Desktop, Mobile, Claude Code) or ChatGPT in 2 clicks with nothing installed. *(Delivered in `v0.3.0`)*
 *   [ ] **Advanced Backtesting**: Run backtest jobs directly from the command line. *(Planned)*
 *   [ ] **Dynamic Telemetry WebSocket Stream**: Fetch sub-millisecond price changes. *(Planned)*
 
