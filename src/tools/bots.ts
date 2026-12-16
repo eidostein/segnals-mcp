@@ -218,7 +218,7 @@ export function registerBotsTools(server: McpServer, client: SegnalsClient): voi
   // ── segnals_get_tv_webhook_status ──
   server.tool(
     "segnals_get_tv_webhook_status",
-    `Get read-only operational diagnostics for a bot's TradingView webhook bridge (GET /bots/<id>/tv-webhook/status). Returns configured, bot_id, bot_status, enabled, enforce_tv_ip_allowlist, allowed_actions, max_signal_age_sec, queue_depth, queue_ttl_sec, executed_count, rejected_count, consumer_status, and sanitized recent_deliveries — explicitly zero secrets, URLs, tokens, or client IPs. Creating, rotating, or editing TradingView webhooks is human-only in the Segnals web dashboard. Requires scope: read:bots. Example: segnals_get_tv_webhook_status({ bot_id: 42, limit: 10 })`,
+    `Get read-only operational diagnostics for a bot's TradingView webhook bridge (GET /bots/<id>/tv-webhook/status). Returns configured, bot_id, bot_status, enabled, enforce_tv_ip_allowlist, allowed_actions, max_signal_age_sec, queue_depth, queue_ttl_sec, executed_count, rejected_count, telemetry_available (when returned by the API), consumer_status, and sanitized recent_deliveries — explicitly zero secrets, URLs, tokens, or client IPs. Creating, rotating, or editing TradingView webhooks is human-only in the Segnals web dashboard. Requires scope: read:bots. Example: segnals_get_tv_webhook_status({ bot_id: 42, limit: 10 })`,
     {
       bot_id: z.number().int().positive().describe("The ID of the bot to inspect TradingView webhook status for"),
       limit: z

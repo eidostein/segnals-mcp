@@ -243,11 +243,51 @@ describe("root landing & discovery page (GET / and HEAD /)", () => {
       "https://glama.ai/mcp/connectors/io.github.eidostein/segnals-mcp",
     );
     expect(answer.text).toContain("Glama Connector Directory");
+    expect(answer.text).toContain("https://www.youtube.com/@segnalsapp");
+    expect(answer.text).toContain("Official YouTube Channel");
+    expect(answer.text).toContain("https://www.youtube.com/watch?v=vNk04i5qi60");
+    expect(answer.text).toContain("https://www.youtube.com/watch?v=q_B50rY0mz0");
+    expect(answer.text).toContain("Claude, ChatGPT &amp; Antigravity MCP Trading Bot Setup (OAuth)");
+    expect(answer.text).toContain("MCP Trading-Bot: Claude, ChatGPT &amp; Antigravity (OAuth Setup)");
     expect(answer.text).toContain("50 Annotated Tools");
     expect(answer.text).toContain("Read-Only Default Scopes");
     expect(answer.text).toContain("Non-Custodial");
     expect(answer.text).toContain("Zero Credentials Exposed");
-    expect(answer.text).not.toMatch(/<script\b/i);
+
+    // Zero eager third-party iframes and zero executable scripts (only structured application/ld+json).
+    expect(answer.text).not.toMatch(/<iframe\b/i);
+    const scriptTags = [...answer.text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+    expect(scriptTags).toHaveLength(1);
+    expect(scriptTags[0][1]).toContain('type="application/ld+json"');
+
+    const jsonLd = JSON.parse(scriptTags[0][2]) as {
+      "@context": string;
+      "@graph": Array<Record<string, unknown>>;
+    };
+    expect(jsonLd["@context"]).toBe("https://schema.org");
+    const org = jsonLd["@graph"].find((n) => n["@type"] === "Organization");
+    expect(org?.sameAs).toContain("https://www.youtube.com/@segnalsapp");
+
+    const videos = jsonLd["@graph"].filter((n) => n["@type"] === "VideoObject");
+    expect(videos).toHaveLength(2);
+    expect(videos[0]).toMatchObject({
+      inLanguage: "en",
+      duration: "PT3M20S",
+      uploadDate: "2026-12-16T00:00:00Z",
+      name: "Claude, ChatGPT & Antigravity MCP Trading Bot Setup (OAuth)",
+      contentUrl: "https://www.youtube.com/watch?v=vNk04i5qi60",
+      embedUrl: "https://www.youtube-nocookie.com/embed/vNk04i5qi60",
+      thumbnailUrl: ["https://i.ytimg.com/vi/vNk04i5qi60/hqdefault.jpg"],
+    });
+    expect(videos[1]).toMatchObject({
+      inLanguage: "de",
+      duration: "PT2M42S",
+      uploadDate: "2026-12-16T00:00:00Z",
+      name: "MCP Trading-Bot: Claude, ChatGPT & Antigravity (OAuth Setup)",
+      contentUrl: "https://www.youtube.com/watch?v=q_B50rY0mz0",
+      embedUrl: "https://www.youtube-nocookie.com/embed/q_B50rY0mz0",
+      thumbnailUrl: ["https://i.ytimg.com/vi/q_B50rY0mz0/hqdefault.jpg"],
+    });
   });
 
   it("GET / with Accept: application/json (or default */*) returns 200 JSON descriptor", async () => {
@@ -282,6 +322,7 @@ describe("root landing & discovery page (GET / and HEAD /)", () => {
           website: "https://segnals.com",
           github: "https://github.com/eidostein/segnals-mcp",
           glama: "https://glama.ai/mcp/connectors/io.github.eidostein/segnals-mcp",
+          youtube: "https://www.youtube.com/@segnalsapp",
         },
       });
     }

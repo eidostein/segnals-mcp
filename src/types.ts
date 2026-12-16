@@ -231,6 +231,7 @@ export interface TvWebhookStatusResponse {
   queue_ttl_sec: number;
   executed_count: number;
   rejected_count: number;
+  telemetry_available?: boolean;
   consumer_status: TvWebhookConsumerStatus;
   recent_deliveries: TvWebhookDelivery[];
   [key: string]: unknown;

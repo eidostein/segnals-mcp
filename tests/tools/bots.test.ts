@@ -251,6 +251,7 @@ describe("Bots tools", () => {
         queue_ttl_sec: 60,
         executed_count: 14,
         rejected_count: 2,
+        telemetry_available: true,
         consumer_status: {
           executed_count: 14,
           rejected_count: 2,
@@ -299,6 +300,31 @@ describe("Bots tools", () => {
 
       await handlers.segnals_get_tv_webhook_status({ bot_id: 42, limit: 0 });
       expect(mockFetch.mock.calls[2][0]).toBe("https://api.test.segnals.com/bots/42/tv-webhook/status?limit=1");
+    });
+
+    it("passes through optional telemetry_available=false cleanly when Redis telemetry is unavailable", async () => {
+      const mockFetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            configured: true,
+            bot_id: 42,
+            bot_status: "running",
+            enabled: true,
+            telemetry_available: false,
+            queue_depth: 0,
+            queue_ttl_sec: 0,
+            executed_count: 0,
+            rejected_count: 0,
+            recent_deliveries: [],
+          }),
+          { status: 200 },
+        ),
+      );
+      vi.stubGlobal("fetch", mockFetch);
+
+      const result = await handlers.segnals_get_tv_webhook_status({ bot_id: 42 });
+      const data = JSON.parse(result.content[0].text);
+      expect(data.telemetry_available).toBe(false);
     });
   });
 });
