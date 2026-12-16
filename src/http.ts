@@ -34,7 +34,7 @@ import { registerSettingsResource } from "./resources/settings.js";
 import { registerAllTools } from "./tools/index.js";
 import { TOOL_CATALOG } from "./tools/meta.js";
 
-export const SERVER_VERSION = "0.3.3";
+export const SERVER_VERSION = "0.4.0";
 
 export const DEFAULT_ALLOWED_ORIGINS = [
   "https://claude.ai",
