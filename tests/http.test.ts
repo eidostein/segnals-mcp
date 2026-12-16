@@ -243,7 +243,7 @@ describe("root landing & discovery page (GET / and HEAD /)", () => {
       "https://glama.ai/mcp/connectors/io.github.eidostein/segnals-mcp",
     );
     expect(answer.text).toContain("Glama Connector Directory");
-    expect(answer.text).toContain("46 Annotated Tools");
+    expect(answer.text).toContain("50 Annotated Tools");
     expect(answer.text).toContain("Read-Only Default Scopes");
     expect(answer.text).toContain("Non-Custodial");
     expect(answer.text).toContain("Zero Credentials Exposed");
@@ -331,7 +331,7 @@ describe("root landing & discovery page (GET / and HEAD /)", () => {
       publicUrl: `https://mcp.segnals.com/mcp?a=1&b=<tag>`,
       publicOrigin: "https://mcp.segnals.com",
       resourcePath: "/mcp",
-      toolCount: 46,
+      toolCount: 50,
       ready: false,
     });
     expect(rendered).not.toContain("<script>");

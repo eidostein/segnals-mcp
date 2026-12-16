@@ -693,7 +693,7 @@ describe("segnals_set_news_trade", () => {
     expect(CRYPTO_NEWS_EVENT_TYPES).toHaveLength(16);
   });
 
-  it("refuses cross-engine parameters before calling the API", async () => {
+  it("refuses cross-engine parameters before calling the API (mt5, bybit, phemex)", async () => {
     const { handlers, client } = createTestHarness();
     const putSpy = vi.spyOn(client, "put");
 
@@ -712,15 +712,24 @@ describe("segnals_set_news_trade", () => {
       impact: ["high"],
       confirm: true,
     });
+    const badPhemex = await handler({
+      bot_id: 21,
+      engine: "phemex",
+      enabled: true,
+      currencies: ["USD"],
+      confirm: true,
+    });
 
     expect(badMt5.isError).toBe(true);
     expect(badMt5.content[0].text).toContain("event_types");
     expect(badBybit.isError).toBe(true);
     expect(badBybit.content[0].text).toContain("impact");
+    expect(badPhemex.isError).toBe(true);
+    expect(badPhemex.content[0].text).toContain("currencies");
     expect(putSpy).not.toHaveBeenCalled();
   });
 
-  it("surfaces demo-only notice and MT5 conflict warnings in preview", async () => {
+  it("surfaces MT5 conflict warnings and Demo/Live disclosure without obsolete DEMO ONLY refusal", async () => {
     const { handlers, client } = createTestHarness();
     const putSpy = vi.spyOn(client, "put");
     vi.spyOn(client, "get").mockResolvedValue({
@@ -730,6 +739,7 @@ describe("segnals_set_news_trade", () => {
         exchange: "mt5",
         status: "stopped",
         config: {
+          MT5_SERVER: "TegasFX-Live",
           HEDGE_MODE: false,
           MARTINGALE: { ENABLED: true },
           NEWS_FILTER: { ENABLED: true },
@@ -754,28 +764,31 @@ describe("segnals_set_news_trade", () => {
 
     expect(putSpy).not.toHaveBeenCalled();
     const data = JSON.parse(result.content[0].text);
-    expect(data.warnings.some((w: string) => w.includes("DEMO ONLY"))).toBe(true);
+    expect(data.account_mode).toBe("live");
+    expect(data.preview).toContain("LIVE (real-money)");
+    expect(data.warnings.some((w: string) => w.includes("DEMO ONLY"))).toBe(false);
+    expect(data.warnings.some((w: string) => w.includes("REAL-MONEY RISK DISCLOSURE"))).toBe(true);
     expect(data.warnings.some((w: string) => w.includes("HEDGE_MODE"))).toBe(true);
     expect(data.warnings.some((w: string) => w.includes("Martingale"))).toBe(true);
     expect(data.warnings.some((w: string) => w.includes("NEWS_FILTER"))).toBe(true);
     expect(data.warnings.some((w: string) => w.includes("HEDGE_SL_PCT"))).toBe(true);
   });
 
-  it("warns in preview when Bybit bot is not on NETWORK='demo'", async () => {
+  it("discloses DEMO mode cleanly for Bybit Demo without real-money warning", async () => {
     const { handlers, client } = createTestHarness();
     vi.spyOn(client, "get").mockResolvedValue({
       bot: {
-        id: 25,
-        name: "Bybit Mainnet",
+        id: 24,
+        name: "Bybit Demo",
         exchange: "bybit",
         status: "stopped",
-        config: { HEDGE_MODE: true, NETWORK: "mainnet" },
+        config: { HEDGE_MODE: true, NETWORK: "demo", HEDGE_SL_PCT: 0.5 },
       },
     });
 
     const handler = getHandler(handlers, "segnals_set_news_trade");
     const result = await handler({
-      bot_id: 25,
+      bot_id: 24,
       engine: "bybit",
       enabled: true,
       event_types: ["listing"],
@@ -783,15 +796,68 @@ describe("segnals_set_news_trade", () => {
     });
 
     const data = JSON.parse(result.content[0].text);
-    expect(data.warnings.some((w: string) => w.includes("NETWORK='demo' only"))).toBe(true);
+    expect(data.account_mode).toBe("demo");
+    expect(data.preview).toContain("DEMO");
+    expect(data.warnings).toEqual([]);
   });
 
-  it("writes Bybit Demo NEWS_TRADE via PUT /bots/<id> when confirm=true", async () => {
+  it("discloses LIVE real-money risk on Bybit Mainnet and Phemex without refusing non-demo", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get")
+      .mockResolvedValueOnce({
+        bot: {
+          id: 25,
+          name: "Bybit Mainnet",
+          exchange: "bybit",
+          status: "stopped",
+          config: { HEDGE_MODE: true, NETWORK: "mainnet", HEDGE_SL_PCT: 0.4 },
+        },
+      })
+      .mockResolvedValueOnce({
+        bot: {
+          id: 26,
+          name: "Phemex Live",
+          exchange: "phemex",
+          status: "stopped",
+          config: { HEDGE_MODE: true, HEDGE_SL_PCT: 0.2 },
+        },
+      });
+
+    const handler = getHandler(handlers, "segnals_set_news_trade");
+    const bybitRes = await handler({
+      bot_id: 25,
+      engine: "bybit",
+      enabled: true,
+      event_types: ["listing"],
+      confirm: false,
+    });
+    const bybitData = JSON.parse(bybitRes.content[0].text);
+    expect(bybitData.account_mode).toBe("live");
+    expect(bybitData.preview).toContain("LIVE (real-money)");
+    expect(bybitData.warnings.some((w: string) => w.includes("REAL-MONEY RISK DISCLOSURE"))).toBe(true);
+    expect(bybitData.warnings.some((w: string) => w.includes("demo only"))).toBe(false);
+
+    const phemexRes = await handler({
+      bot_id: 26,
+      engine: "phemex",
+      enabled: true,
+      event_types: ["listing_perp", "hack_exploit"],
+      confirm: false,
+    });
+    const phemexData = JSON.parse(phemexRes.content[0].text);
+    expect(phemexData.account_mode).toBe("live");
+    expect(phemexData.preview).toContain("PHEMEX NEWS_TRADE");
+    expect(phemexData.preview).toContain("LIVE (real-money)");
+    expect(phemexData.warnings.some((w: string) => w.includes("REAL-MONEY RISK DISCLOSURE"))).toBe(true);
+    expect(phemexData.warnings.some((w: string) => w.includes("HEDGE_SL_PCT"))).toBe(true);
+  });
+
+  it("writes Bybit and Phemex NEWS_TRADE via PUT /bots/<id> when confirm=true", async () => {
     const { handlers, client } = createTestHarness();
     vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
 
     const handler = getHandler(handlers, "segnals_set_news_trade");
-    const result = await handler({
+    const bybitResult = await handler({
       bot_id: 25,
       engine: "bybit",
       enabled: true,
@@ -802,8 +868,8 @@ describe("segnals_set_news_trade", () => {
       confirm: true,
     });
 
-    const data = JSON.parse(result.content[0].text);
-    expect(data.executed).toBe(true);
+    const bybitData = JSON.parse(bybitResult.content[0].text);
+    expect(bybitData.executed).toBe(true);
     expect(client.put).toHaveBeenCalledWith("/bots/25", {
       config: {
         NEWS_TRADE: {
@@ -812,6 +878,32 @@ describe("segnals_set_news_trade", () => {
           MAX_AGE_SECONDS: 180,
           MIN_CONFIDENCE: 0.75,
           TIME_EXIT_MINUTES: 60,
+        },
+      },
+      client: "mcp",
+    });
+
+    const phemexResult = await handler({
+      bot_id: 26,
+      engine: "phemex",
+      enabled: true,
+      event_types: ["listing", "regulatory"],
+      max_age_seconds: 240,
+      time_exit_minutes: 45,
+      min_confidence: 0.8,
+      confirm: true,
+    });
+    const phemexData = JSON.parse(phemexResult.content[0].text);
+    expect(phemexData.executed).toBe(true);
+    expect(phemexData.engine).toBe("phemex");
+    expect(client.put).toHaveBeenCalledWith("/bots/26", {
+      config: {
+        NEWS_TRADE: {
+          ENABLED: true,
+          EVENT_TYPES: ["listing", "regulatory"],
+          MAX_AGE_SECONDS: 240,
+          MIN_CONFIDENCE: 0.8,
+          TIME_EXIT_MINUTES: 45,
         },
       },
       client: "mcp",
@@ -850,6 +942,223 @@ describe("segnals_set_news_filter", () => {
           CURRENCIES: ["USD", "EUR"],
         },
       },
+      client: "mcp",
+    });
+  });
+});
+
+describe("segnals_set_swap_filter", () => {
+  it("writes MT5 SWAP_FILTER with default max_swap -5.0 when enabled and no confirmation required", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 12, name: "MT5 Bot", exchange: "mt5", status: "stopped", config: {} },
+    });
+    vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
+
+    const handler = getHandler(handlers, "segnals_set_swap_filter");
+    const result = await handler({ bot_id: 12, enabled: true });
+    const data = JSON.parse(result.content[0].text);
+
+    expect(data.executed).toBe(true);
+    expect(client.put).toHaveBeenCalledWith("/bots/12", {
+      config: { SWAP_FILTER: { ENABLED: true, MAX_SWAP: -5 } },
+      client: "mcp",
+    });
+  });
+
+  it("writes custom max_swap <= 0 and allows disabling without clobbering MAX_SWAP", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 12, name: "MT5 Bot", exchange: "mt5", status: "stopped", config: {} },
+    });
+    vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
+
+    const handler = getHandler(handlers, "segnals_set_swap_filter");
+    await handler({ bot_id: 12, enabled: true, max_swap: -3.25 });
+    expect(client.put).toHaveBeenCalledWith("/bots/12", {
+      config: { SWAP_FILTER: { ENABLED: true, MAX_SWAP: -3.25 } },
+      client: "mcp",
+    });
+
+    await handler({ bot_id: 12, enabled: false });
+    expect(client.put).toHaveBeenCalledWith("/bots/12", {
+      config: { SWAP_FILTER: { ENABLED: false } },
+      client: "mcp",
+    });
+  });
+
+  it("refuses positive or non-finite max_swap and refuses non-MT5 bots", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 25, name: "Bybit Bot", exchange: "bybit", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_swap_filter");
+    const badPos = await handler({ bot_id: 12, enabled: true, max_swap: 1.5 });
+    const badNaN = await handler({ bot_id: 12, enabled: true, max_swap: Number.NaN });
+    const badExch = await handler({ bot_id: 25, enabled: true, max_swap: -5 });
+
+    expect(badPos.isError).toBe(true);
+    expect(badPos.content[0].text).toContain("<= 0");
+    expect(badNaN.isError).toBe(true);
+    expect(badExch.isError).toBe(true);
+    expect(badExch.content[0].text).toContain("MT5-only");
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("segnals_set_multi_tp", () => {
+  it("validates targets strictly before calling the API", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    const handler = getHandler(handlers, "segnals_set_multi_tp");
+
+    // Missing targets when enabled
+    const missing = await handler({ bot_id: 42, enabled: true, confirm: true });
+    expect(missing.isError).toBe(true);
+
+    // Fewer than 2 targets when enabled
+    const oneTarget = await handler({
+      bot_id: 42,
+      enabled: true,
+      targets: [{ profit_pct: 1, size_pct: 100 }],
+      confirm: true,
+    });
+    expect(oneTarget.isError).toBe(true);
+    expect(oneTarget.content[0].text).toContain("at least 2");
+
+    // More than 5 targets
+    const sixTargets = await handler({
+      bot_id: 42,
+      enabled: true,
+      targets: [
+        { profit_pct: 1, size_pct: 20 },
+        { profit_pct: 2, size_pct: 20 },
+        { profit_pct: 3, size_pct: 20 },
+        { profit_pct: 4, size_pct: 15 },
+        { profit_pct: 5, size_pct: 15 },
+        { profit_pct: 6, size_pct: 10 },
+      ],
+      confirm: true,
+    });
+    expect(sixTargets.isError).toBe(true);
+    expect(sixTargets.content[0].text).toContain("at most 5");
+
+    // Non-increasing profit_pct
+    const nonIncreasing = await handler({
+      bot_id: 42,
+      enabled: true,
+      targets: [
+        { profit_pct: 2, size_pct: 50 },
+        { profit_pct: 2, size_pct: 50 },
+      ],
+      confirm: true,
+    });
+    expect(nonIncreasing.isError).toBe(true);
+    expect(nonIncreasing.content[0].text).toContain("strictly monotonically increasing");
+
+    // Size sum != 100
+    const badSum = await handler({
+      bot_id: 42,
+      enabled: true,
+      targets: [
+        { profit_pct: 1, size_pct: 40 },
+        { profit_pct: 2, size_pct: 40 },
+      ],
+      confirm: true,
+    });
+    expect(badSum.isError).toBe(true);
+    expect(badSum.content[0].text).toContain("sum to 100%");
+
+    // Non-positive profit_pct or size_pct
+    const badProfit = await handler({
+      bot_id: 42,
+      enabled: true,
+      targets: [
+        { profit_pct: 0, size_pct: 50 },
+        { profit_pct: 2, size_pct: 50 },
+      ],
+      confirm: true,
+    });
+    expect(badProfit.isError).toBe(true);
+
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses unsupported exchanges such as grid", async () => {
+    const { handlers, client } = createTestHarness();
+    const putSpy = vi.spyOn(client, "put");
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 99, name: "Grid Bot", exchange: "grid", status: "stopped", config: {} },
+    });
+
+    const handler = getHandler(handlers, "segnals_set_multi_tp");
+    const result = await handler({
+      bot_id: 99,
+      enabled: true,
+      targets: [
+        { profit_pct: 1, size_pct: 50 },
+        { profit_pct: 2, size_pct: 50 },
+      ],
+      confirm: false,
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("unsupported exchange");
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+
+  it("previews targets with confirm=false and writes TRADING_PARAMS on confirm=true", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 42, name: "Bybit Bot", exchange: "bybit", status: "running", config: {} },
+    });
+    const putSpy = vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
+
+    const handler = getHandler(handlers, "segnals_set_multi_tp");
+    const targets = [
+      { profit_pct: 0.75, size_pct: 33.33 },
+      { profit_pct: 1.5, size_pct: 33.33 },
+      { profit_pct: 3.0, size_pct: 33.34 },
+    ];
+
+    const previewRes = await handler({ bot_id: 42, enabled: true, targets, confirm: false });
+    expect(putSpy).not.toHaveBeenCalled();
+    const previewData = JSON.parse(previewRes.content[0].text);
+    expect(previewData.action).toBe("set_multi_tp");
+    expect(previewData.preview).toContain("TP1: +0.75% (33.33%)");
+    expect(previewData.preview).toContain("TP3: +3% (33.34%)");
+    expect(previewData.warnings.some((w: string) => w.includes("running"))).toBe(true);
+
+    const execRes = await handler({ bot_id: 42, enabled: true, targets, confirm: true });
+    const execData = JSON.parse(execRes.content[0].text);
+    expect(execData.executed).toBe(true);
+    expect(client.put).toHaveBeenCalledWith("/bots/42", {
+      config: {
+        TRADING_PARAMS: {
+          multiple_tp_enabled: true,
+          TAKE_PROFIT_TARGETS: targets,
+        },
+      },
+      client: "mcp",
+    });
+  });
+
+  it("allows disabling multi-TP cleanly without requiring targets", async () => {
+    const { handlers, client } = createTestHarness();
+    vi.spyOn(client, "get").mockResolvedValue({
+      bot: { id: 12, name: "MT5 Bot", exchange: "mt5", status: "stopped", config: {} },
+    });
+    vi.spyOn(client, "put").mockResolvedValue({ msg: "Bot updated" });
+
+    const handler = getHandler(handlers, "segnals_set_multi_tp");
+    const res = await handler({ bot_id: 12, enabled: false, confirm: true });
+    const data = JSON.parse(res.content[0].text);
+
+    expect(data.executed).toBe(true);
+    expect(client.put).toHaveBeenCalledWith("/bots/12", {
+      config: { TRADING_PARAMS: { multiple_tp_enabled: false } },
       client: "mcp",
     });
   });

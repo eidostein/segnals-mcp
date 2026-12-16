@@ -1,6 +1,6 @@
 # Getting Started with Segnals MCP
 
-Choose the setup that fits your AI client — both connect to the same **46 tools** server:
+Choose the setup that fits your AI client — both connect to the same **50 tools** server:
 
 | Client | Recommended Setup | Connection |
 |---|---|---|
@@ -167,6 +167,6 @@ Try these prompts to explore:
 
 - [Configuration](CONFIGURATION.md) — client setup snippets for Antigravity, Cursor, and other local MCP clients
 - [Authentication](AUTHENTICATION.md) — OAuth 2.1 security model, scopes, key rotation, and revocation
-- [Tools Reference](TOOLS.md) — all 46 tools with examples
+- [Tools Reference](TOOLS.md) — all 50 tools with examples
 - [Safety](SAFETY.md) — strict read-only boundaries, hard exclusions, and confirmation gates
 - [Troubleshooting](TROUBLESHOOTING.md) — common errors and fixes

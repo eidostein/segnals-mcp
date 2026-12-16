@@ -47,7 +47,9 @@ export function registerSettingsResource(server: McpServer, accounts: Accounts):
       description:
         "Every setting of one engine (mt5, bybit, phemex, grid), as GET /settings/catalog answers it — " +
         "including PATTERN_RECOGNITION (14 hardened chart patterns; supported on MT5, Bybit, and Phemex; SELECTION_MODE is unused), " +
-        "NEWS_FILTER (MT5 economic-calendar news pause), and NEWS_TRADE (demo-only news trading on MT5 Demo and Bybit Demo until live acceptance; requires HEDGE_MODE on and martingale off). " +
+        "NEWS_FILTER (MT5 economic-calendar news pause), SWAP_FILTER (MT5 overnight swap cost filter), " +
+        "TRADING_PARAMS.TAKE_PROFIT_TARGETS (Multi-Take-Profit on MT5, Bybit, and Phemex), " +
+        "and NEWS_TRADE (universal news trading across MT5, Bybit, and Phemex Demo and Live accounts; requires HEDGE_MODE on, martingale off, and NEWS_FILTER off on MT5). " +
         "Read it before planning or changing any bot setting. Read with the program's first account; " +
         "segnals_get_settings_catalog takes an account argument.",
       mimeType: MIME,

@@ -1,6 +1,6 @@
 # Safety & Limitations
 
-Whether you connect through the **hosted OAuth 2.1 MCP connector** (`https://mcp.segnals.com/mcp`) or run the **local stdio server** with a manual API key, every tool call flows through the exact same Segnals API enforcement layer (`resolve_api_key`). All **46 tools** observe identical security boundaries.
+Whether you connect through the **hosted OAuth 2.1 MCP connector** (`https://mcp.segnals.com/mcp`) or run the **local stdio server** with a manual API key, every tool call flows through the exact same Segnals API enforcement layer (`resolve_api_key`). All **50 tools** observe identical security boundaries.
 
 ## What Is Available Right Now (Strict Read-Only Mode)
 
@@ -18,7 +18,7 @@ The official hosted connector (`https://mcp.segnals.com/mcp`) for **Claude (`cla
 - 🔒 Create, update, and delete trading bots (`write:bots`)
 - 🔒 Start, stop, and restart bots (`control:bots`)
 - 🔒 Create full strategies (bot + config in one call) (`write:strategies`)
-- 🔒 Configure indicator filters (ADX, RSI, EMA, ATR), chart pattern recognition, news pause, and demo-only news trading (`write:bots`)
+- 🔒 Configure indicator filters (ADX, RSI, EMA, ATR), chart pattern recognition, news pause, MT5 swap cost filter, multi-take-profit, and universal news trading (`write:bots`)
 - 🔒 Copy strategies from or publish strategies to the marketplace (`write:marketplace`)
 - 🔒 View and update notification preferences (`manage:notifications`)
 

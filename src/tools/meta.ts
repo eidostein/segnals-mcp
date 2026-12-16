@@ -24,6 +24,7 @@ const TOOL_CATALOG = [
   { name: "segnals_get_account", scope: "read:account", type: "read" },
   { name: "segnals_get_subscription", scope: "read:account", type: "read" },
   { name: "segnals_list_connections", scope: "read:account", type: "read" },
+  { name: "segnals_get_account_risk_limits", scope: "read:account", type: "read" },
   // Stats (read)
   { name: "segnals_get_dashboard", scope: "read:stats", type: "read" },
   { name: "segnals_get_pnl_summary", scope: "read:stats", type: "read" },
@@ -36,6 +37,7 @@ const TOOL_CATALOG = [
   { name: "segnals_get_strategy_schema", scope: "read:bots", type: "read" },
   { name: "segnals_explain_config", scope: "read:bots", type: "read" },
   { name: "segnals_get_bot_capital", scope: "read:bots", type: "read" },
+  { name: "segnals_get_tv_webhook_status", scope: "read:bots", type: "read" },
   // Bots (write/control) — ✋ = requires confirm: true
   { name: "segnals_create_bot", scope: "write:bots", type: "write", confirm: true },
   { name: "segnals_update_bot", scope: "write:bots", type: "write", confirm: true },
@@ -47,6 +49,8 @@ const TOOL_CATALOG = [
   { name: "segnals_set_pattern_recognition", scope: "write:bots", type: "write", confirm: true },
   { name: "segnals_set_news_trade", scope: "write:bots", type: "write", confirm: true },
   { name: "segnals_set_news_filter", scope: "write:bots", type: "write" },
+  { name: "segnals_set_swap_filter", scope: "write:bots", type: "write" },
+  { name: "segnals_set_multi_tp", scope: "write:bots", type: "write", confirm: true },
   // Strategies (write)
   { name: "segnals_create_strategy", scope: "write:strategies", type: "write", confirm: true },
   { name: "segnals_set_indicator_filter", scope: "write:bots", type: "write" },

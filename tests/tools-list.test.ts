@@ -33,7 +33,7 @@ const SPEC_453_TOOLS = [
   "segnals_stop_all_fleet",
 ];
 
-/** The seven tools added for declared capital, MT5 pattern trading, news trading (demo), and news feeds. */
+/** The eleven parity tools added after SPEC 453 (capital, patterns, news, risk limits, swap filter, multi-TP, TV webhook status). */
 const PARITY_TOOLS = [
   "segnals_get_bot_capital",
   "segnals_set_bot_capital",
@@ -42,6 +42,10 @@ const PARITY_TOOLS = [
   "segnals_set_news_filter",
   "segnals_get_news_calendar",
   "segnals_get_news_items",
+  "segnals_get_account_risk_limits",
+  "segnals_set_swap_filter",
+  "segnals_set_multi_tp",
+  "segnals_get_tv_webhook_status",
 ];
 
 const POST_0_1_1_TOOLS = [...SPEC_453_TOOLS, ...PARITY_TOOLS];
@@ -75,19 +79,19 @@ describe("tools/list", () => {
     await expect(`${JSON.stringify(before, null, 2)}\n`).toMatchFileSnapshot("./__snapshots__/tools-0.1.1.json");
   });
 
-  it("answers the 31 remaining tools of 0.1.1 plus the 8 SPEC 453 tools and 7 parity tools (case 1)", async () => {
+  it("answers the 31 remaining tools of 0.1.1 plus the 8 SPEC 453 tools and 11 parity tools (case 1)", async () => {
     const names = (await listTools()).map((tool) => tool.name);
 
     expect(SPEC_453_TOOLS).toHaveLength(8);
-    expect(PARITY_TOOLS).toHaveLength(7);
-    expect(names).toHaveLength(31 + 8 + 7);
+    expect(PARITY_TOOLS).toHaveLength(11);
+    expect(names).toHaveLength(31 + 8 + 11);
     expect(names).not.toContain("segnals_get_copy_trading");
     expect(names).not.toContain("segnals_control_copy_trading");
     expect(names.filter((name) => SPEC_453_TOOLS.includes(name)).sort()).toEqual([...SPEC_453_TOOLS].sort());
     expect(names.filter((name) => PARITY_TOOLS.includes(name)).sort()).toEqual([...PARITY_TOOLS].sort());
   });
 
-  it("exposes complete MCP tool annotations (title, readOnlyHint, destructiveHint, idempotentHint, openWorldHint) on all 46 tools", async () => {
+  it("exposes complete MCP tool annotations (title, readOnlyHint, destructiveHint, idempotentHint, openWorldHint) on all 50 tools", async () => {
     const tools = await listTools();
     const catalogByName = new Map(TOOL_CATALOG.map((entry) => [entry.name, entry]));
 

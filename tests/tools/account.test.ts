@@ -110,4 +110,53 @@ describe("Account tools", () => {
       expect(text).not.toContain("password");
     });
   });
+
+  describe("segnals_get_account_risk_limits", () => {
+    it("calls GET /user/risk-limits and returns evaluated_at, limits, and human-only note", async () => {
+      const payload = {
+        status: "success",
+        evaluated_at: "2026-12-16T06:00:00+00:00",
+        limits: [
+          {
+            id: 7,
+            exchange: "mt5",
+            account_scope: "acct_123",
+            enabled: true,
+            daily_max_loss_pct: 5,
+            weekly_max_loss_pct: 12,
+            daily_max_loss_usd: 500,
+            auto_pause_bots: true,
+            daily_pnl_usd: -120.5,
+            weekly_pnl_usd: -240,
+            is_tripped: false,
+            tripped_reason: null,
+            headroom_pct: 75.9,
+          },
+        ],
+      };
+      const mockFetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 }));
+      vi.stubGlobal("fetch", mockFetch);
+
+      const result = await handlers.segnals_get_account_risk_limits({});
+      const data = JSON.parse(result.content[0].text);
+
+      expect(mockFetch.mock.calls[0][0]).toBe("https://api.test.segnals.com/user/risk-limits");
+      expect(data.evaluated_at).toBe(payload.evaluated_at);
+      expect(data.limits).toHaveLength(1);
+      expect(data.limits[0].is_tripped).toBe(false);
+      expect(data.limits[0].headroom_pct).toBe(75.9);
+      expect(data.limits[0].auto_pause_bots).toBe(true);
+      expect(data.note).toContain("human-only");
+    });
+
+    it("surfaces API errors cleanly", async () => {
+      const mockFetch = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: "missing_scope", message: "read:account required" }), { status: 403 }),
+      );
+      vi.stubGlobal("fetch", mockFetch);
+
+      const result = await handlers.segnals_get_account_risk_limits({});
+      expect(result.isError).toBe(true);
+    });
+  });
 });

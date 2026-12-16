@@ -644,11 +644,17 @@ describe("Fleet reads", () => {
         // The fleet step is for a master key only: a manual key never reads a fleet.
         "If the account's key is a master key (it reads a fleet), read the fleet with segnals_get_fleet",
         "A key from Settings → API Keys has no fleet; skip this step for it.",
-        // Honest boundaries for pattern recognition, demo news trading, and declared capital.
+        // Honest boundaries for pattern recognition, universal news trading, swap filter, multi-TP, circuit breaker, TV webhooks, and declared capital.
         "PATTERN_RECOGNITION, 14 hardened patterns",
         "supported on MT5, Bybit, and Phemex bots",
         "Unsupported exchanges (such as grid) are refused",
-        "DEMO ACCOUNTS ONLY",
+        "supported across MT5, Bybit, and Phemex on both Demo and Live accounts",
+        "Always disclose in preview whether the target bot is Demo or Live",
+        "segnals_set_swap_filter",
+        "segnals_set_multi_tp",
+        "segnals_get_account_risk_limits",
+        "segnals_get_tv_webhook_status",
+        "human-only inside the Segnals web Settings/dashboard UI",
         "segnals_set_bot_capital",
         // Crypto fleets judge risk on declared capital, not connections[].equity (which may be null).
         "For Crypto (bybit/phemex) fleets, plan risk checks use each bot's declared capital",

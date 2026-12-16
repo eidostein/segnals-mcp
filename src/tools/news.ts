@@ -42,7 +42,7 @@ export function registerNewsTools(server: McpServer, client: SegnalsClient): voi
   // ── segnals_get_news_calendar ──
   server.tool(
     "segnals_get_news_calendar",
-    `Get upcoming and recent economic-calendar events (ForexFactory weekly calendar enriched with BLS US actuals) that drive MT5 NEWS_FILTER (news pause) and MT5 NEWS_TRADE (demo-only news trading). Always returns fetched_at and stale (true if no copy is published or it is older than 6 h). Filter by currencies (e.g. ["USD", "EUR"]), impact ("high", "medium", "low", "holiday"), and hours (1–168, default 72). Requires scope: read:news. Example: segnals_get_news_calendar({ currencies: ["USD", "EUR"], impact: ["high", "medium"], hours: 48 })`,
+    `Get upcoming and recent economic-calendar events (ForexFactory weekly calendar enriched with BLS US actuals) that drive MT5 NEWS_FILTER (news pause) and MT5 NEWS_TRADE (news trading on Demo and Live MT5 accounts). Always returns fetched_at and stale (true if no copy is published or it is older than 6 h). Filter by currencies (e.g. ["USD", "EUR"]), impact ("high", "medium", "low", "holiday"), and hours (1–168, default 72). Requires scope: read:news. Example: segnals_get_news_calendar({ currencies: ["USD", "EUR"], impact: ["high", "medium"], hours: 48 })`,
     {
       currencies: z
         .array(z.string().trim().min(2).max(8))
@@ -93,7 +93,7 @@ export function registerNewsTools(server: McpServer, client: SegnalsClient): voi
   // ── segnals_get_news_items ──
   server.tool(
     "segnals_get_news_items",
-    `Get ingested crypto and central-bank news items (Bybit/Binance announcements, CoinDesk/The Block/Cointelegraph RSS, Fed/ECB/BoE press RSS), newest first by ingested_at — the intake feed backing Bybit Demo NEWS_TRADE. Filter by source names, since (ISO 8601 timestamp with timezone, e.g. "2026-12-12T00:00:00Z"), and limit (1–500, default 100). Requires scope: read:news. Example: segnals_get_news_items({ source: ["binance_announcements", "bybit_announcements"], limit: 25 })`,
+    `Get ingested crypto and central-bank news items (Bybit/Binance announcements, CoinDesk/The Block/Cointelegraph RSS, Fed/ECB/BoE press RSS), newest first by ingested_at — the intake feed backing Bybit and Phemex NEWS_TRADE (Demo and Live). Filter by source names, since (ISO 8601 timestamp with timezone, e.g. "2026-12-12T00:00:00Z"), and limit (1–500, default 100). Requires scope: read:news. Example: segnals_get_news_items({ source: ["binance_announcements", "bybit_announcements"], limit: 25 })`,
     {
       source: z
         .array(z.string().trim().min(1).max(64))

@@ -1,6 +1,6 @@
 # Tools Reference
 
-The server has 46 tools and one resource template, `segnals://settings/{engine}`. All tools are prefixed `segnals_` to avoid name collisions in multi-MCP setups.
+The server has 50 tools and one resource template, `segnals://settings/{engine}`. All tools are prefixed `segnals_` to avoid name collisions in multi-MCP setups.
 
 ## The `account` argument
 
@@ -66,6 +66,11 @@ This prevents accidental mutations and ensures the AI agent presents consequence
 - **Purpose:** Check which exchanges are connected (booleans only — no secrets)
 - **Example:** `segnals_list_connections()`
 
+### `segnals_get_account_risk_limits`
+- **Scope:** `read:account`
+- **Purpose:** Read account portfolio circuit-breaker limits and live drawdown evaluation (`GET /user/risk-limits`). Returns `evaluated_at` and `limits[]` with daily/weekly loss caps, live PnL windows, `is_tripped`, `tripped_reason`, `headroom_pct`, and `auto_pause_bots`. Strictly read-only: changing or resetting limits is human-only in the Segnals web Settings UI (never via MCP)
+- **Example:** `segnals_get_account_risk_limits()`
+
 ## Stats / PnL / Performance
 
 ### `segnals_get_dashboard`
@@ -129,7 +134,7 @@ called.
 ### `segnals_explain_config`
 - **Scope:** `read:bots`
 - **Params:** `bot_id` (required, integer)
-- **Purpose:** Review a bot's config for risk. Returns the config with warnings for three settings: martingale enabled (`MARTINGALE.ENABLED`), leverage above 10x (`TRADING_PARAMS.LEVERAGE`), and a stop-loss that is missing or 0 (`STOP_LOSS.VALUE_PCT`)
+- **Purpose:** Review a bot's config for risk. Returns the config with warnings for: martingale enabled (`MARTINGALE.ENABLED`), hedge martingale enabled (`HEDGE_MARTINGALE_ENABLED`), leverage above 10x (`TRADING_PARAMS.LEVERAGE`), stop-loss missing or 0 (`STOP_LOSS.VALUE_PCT`), grid strategy without a positive basket stop-loss (`GRID_STRATEGY.ENABLED` with `BASKET_SL_USD <= 0` or unset), and news trading with tight hedge stop-loss (`NEWS_TRADE.ENABLED` with `HEDGE_SL_PCT < 0.25%`)
 - **Example:** `segnals_explain_config({ bot_id: 42 })`
 
 ### `segnals_get_bot_capital`
@@ -137,6 +142,12 @@ called.
 - **Params:** `bot_id` (required, integer)
 - **Purpose:** Read a bot's declared trading capital, change history, 2x drawdown floor (`required_minimum` in USD), `save_currency`, offered `currencies` (USD/USC on MT5 cent accounts), and `works_with` basis when unset. Also works with a master key
 - **Example:** `segnals_get_bot_capital({ bot_id: 42 })`
+
+### `segnals_get_tv_webhook_status`
+- **Scope:** `read:bots`
+- **Params:** `bot_id` (required, integer), `limit` (optional, 1–50, default 20)
+- **Purpose:** Read secret-free TradingView webhook operational diagnostics (`GET /bots/<id>/tv-webhook/status`): `configured`, `enabled`, `enforce_tv_ip_allowlist`, `allowed_actions`, `max_signal_age_sec`, `queue_depth`, `queue_ttl_sec`, `executed_count`, `rejected_count`, `consumer_status`, and sanitized `recent_deliveries`. Never exposes webhook URLs, tokens, secrets, or client IPs
+- **Example:** `segnals_get_tv_webhook_status({ bot_id: 42, limit: 10 })`
 
 ## Bots (Write/Control) ✋
 
@@ -194,8 +205,8 @@ called.
 
 ### `segnals_set_news_trade` ✋
 - **Scope:** `write:bots`
-- **Params:** `bot_id` (required), `engine` (required: `"mt5"` | `"bybit"`), `enabled` (required), `time_exit_minutes` (optional, 1–240), `confirm` (boolean); MT5 only: `impact`, `currencies`, `entry_delay_seconds` (0–300), `entry_window_seconds` (15–600), `max_spread_pct` (0.001–2.0); Bybit only: `event_types` (12 AI types + 4 venue listing/delisting classes), `max_age_seconds` (30–900), `min_confidence` (0–1)
-- **Purpose:** Configure `NEWS_TRADE` on **DEMO accounts only** (MT5 Demo or Bybit Demo) until live acceptance. Requires `HEDGE_MODE` on, martingale off, and (on MT5) `NEWS_FILTER` off. Real money, Phemex, and Bybit testnet/mainnet are refused by the backend
+- **Params:** `bot_id` (required), `engine` (required: `"mt5"` | `"bybit"` | `"phemex"`), `enabled` (required), `time_exit_minutes` (optional, 1–240), `confirm` (boolean); MT5 only: `impact`, `currencies`, `entry_delay_seconds` (0–300), `entry_window_seconds` (15–600), `max_spread_pct` (0.001–2.0); Bybit/Phemex only: `event_types` (12 AI types + 4 venue listing/delisting classes), `max_age_seconds` (30–900), `min_confidence` (0–1)
+- **Purpose:** Configure universal `NEWS_TRADE` across **MT5, Bybit, and Phemex** on **Demo and Live accounts** (preview explicitly discloses Demo vs Live real-money risk). Requires `HEDGE_MODE` on, martingale off, and (on MT5) `NEWS_FILTER` off
 - **Example:** `segnals_set_news_trade({ bot_id: 42, engine: "mt5", enabled: true, impact: ["high"], currencies: ["USD", "EUR"], time_exit_minutes: 30, confirm: true })`
 
 ### `segnals_set_news_filter`
@@ -203,6 +214,18 @@ called.
 - **Params:** `bot_id` (required), `enabled` (required), `impact` (optional: `high` | `medium` | `low` | `holiday`), `minutes_before` (optional, 0–120, default 15), `minutes_after` (optional, 0–120, default 15), `currencies` (optional, up to 20 FX codes; `[]` derives from traded symbol)
 - **Purpose:** Configure the MT5 economic-calendar news pause (`NEWS_FILTER`, no confirmation required). Pauses fresh entries around matching events while open positions and protections continue. MT5 only (cannot be enabled alongside `NEWS_TRADE.ENABLED`)
 - **Example:** `segnals_set_news_filter({ bot_id: 42, enabled: true, impact: ["high", "medium"], minutes_before: 15, minutes_after: 15 })`
+
+### `segnals_set_swap_filter`
+- **Scope:** `write:bots`
+- **Params:** `bot_id` (required), `enabled` (required), `max_swap` (optional, finite number `<= 0`, default `-5.0`)
+- **Purpose:** Configure the MT5 overnight swap cost filter (`SWAP_FILTER`, risk-reducing, no confirmation required). Rejects entries whose overnight swap rate is worse (lower) than `MAX_SWAP` in the broker's swap unit. MT5 only
+- **Example:** `segnals_set_swap_filter({ bot_id: 42, enabled: true, max_swap: -5.0 })`
+
+### `segnals_set_multi_tp` ✋
+- **Scope:** `write:bots`
+- **Params:** `bot_id` (required), `enabled` (required), `targets` (optional array of 2–5 `{ profit_pct, size_pct }` objects; required when `enabled=true`), `confirm` (boolean)
+- **Purpose:** Configure Multi-Take-Profit (`TRADING_PARAMS.multiple_tp_enabled` and `TRADING_PARAMS.TAKE_PROFIT_TARGETS`) on MT5, Bybit, or Phemex bots. Strictly validates 2–5 targets when enabled, strictly monotonically increasing `profit_pct > 0`, every `size_pct > 0`, and `size_pct` summing to 100% (±0.01%)
+- **Example:** `segnals_set_multi_tp({ bot_id: 42, enabled: true, targets: [{ profit_pct: 1.0, size_pct: 50 }, { profit_pct: 2.5, size_pct: 50 }], confirm: true })`
 
 ## Strategies (Write)
 
@@ -275,7 +298,7 @@ called.
 ### `segnals_get_news_items`
 - **Scope:** `read:news`
 - **Params:** `source` (optional, list of intake source names), `since` (optional, ISO 8601 timestamp with timezone), `limit` (optional, 1–500, default 100)
-- **Purpose:** Read ingested crypto and central-bank news items (`GET /news/items`) newest first by `ingested_at` — the feed backing Bybit Demo `NEWS_TRADE`
+- **Purpose:** Read ingested crypto and central-bank news items (`GET /news/items`) newest first by `ingested_at` — the feed backing Bybit and Phemex `NEWS_TRADE`
 - **Example:** `segnals_get_news_items({ source: ["binance_announcements", "bybit_announcements"], limit: 25 })`
 
 Market sentiment, live prices and help search have no tool, and the `read:knowledge`

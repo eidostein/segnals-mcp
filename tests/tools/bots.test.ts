@@ -217,5 +217,88 @@ describe("Bots tools", () => {
       expect(data.warnings).toHaveLength(1);
       expect(data.warnings[0]).toContain("No high-risk");
     });
+
+    it("warns on hedge martingale, grid without basket SL, and news trade with tight HEDGE_SL_PCT", async () => {
+      stubBot({
+        HEDGE_MARTINGALE_ENABLED: true,
+        GRID_STRATEGY: { ENABLED: true, BASKET_SL_USD: 0 },
+        NEWS_TRADE: { ENABLED: true },
+        HEDGE_SL_PCT: 0.15,
+        STOP_LOSS: { TYPE: "percentage", VALUE_PCT: 1.5 },
+      });
+
+      const result = await handlers.segnals_explain_config({ bot_id: 42 });
+      const data = JSON.parse(result.content[0].text);
+
+      expect(data.warnings.some((w: string) => w.includes("HEDGE_MARTINGALE_ENABLED"))).toBe(true);
+      expect(data.warnings.some((w: string) => w.includes("GRID_STRATEGY.BASKET_SL_USD"))).toBe(true);
+      expect(data.warnings.some((w: string) => w.includes("HEDGE_SL_PCT"))).toBe(true);
+      expect(data.warnings.some((w: string) => /recovery/i.test(w))).toBe(false);
+    });
+  });
+
+  describe("segnals_get_tv_webhook_status", () => {
+    it("calls GET /bots/<id>/tv-webhook/status with optional clamped limit and zero secrets", async () => {
+      const payload = {
+        configured: true,
+        bot_id: 42,
+        bot_status: "running",
+        enabled: true,
+        enforce_tv_ip_allowlist: true,
+        allowed_actions: ["buy", "sell", "close"],
+        max_signal_age_sec: 30,
+        queue_depth: 1,
+        queue_ttl_sec: 60,
+        executed_count: 14,
+        rejected_count: 2,
+        consumer_status: {
+          executed_count: 14,
+          rejected_count: 2,
+          last_signal_id: "sig-123",
+          last_action: "buy",
+          last_symbol: "BTCUSDT",
+          last_status: "executed",
+          last_reason: null,
+          last_processed_at: "2026-12-16T05:55:00Z",
+        },
+        recent_deliveries: [
+          {
+            received_at: "2026-12-16T05:55:00Z",
+            status: "accepted",
+            reason: null,
+            action: "buy",
+            symbol: "BTCUSDT",
+            signal_id: "sig-123",
+            auth_mode: "hmac",
+          },
+        ],
+      };
+      const mockFetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 }));
+      vi.stubGlobal("fetch", mockFetch);
+
+      const result = await handlers.segnals_get_tv_webhook_status({ bot_id: 42, limit: 10 });
+      const data = JSON.parse(result.content[0].text);
+
+      expect(mockFetch.mock.calls[0][0]).toBe("https://api.test.segnals.com/bots/42/tv-webhook/status?limit=10");
+      expect(data).toEqual(payload);
+      expect(result.content[0].text).not.toContain("webhook_url");
+      expect(result.content[0].text).not.toContain("token_id");
+    });
+
+    it("clamps limit into 1..50 and omits query param when limit is undefined", async () => {
+      const mockFetch = vi.fn().mockImplementation(
+        () => new Response(JSON.stringify({ configured: false, bot_id: 42 }), { status: 200 }),
+      );
+      vi.stubGlobal("fetch", mockFetch);
+
+      await handlers.segnals_get_tv_webhook_status({ bot_id: 42 });
+      expect(mockFetch.mock.calls[0][0]).toBe("https://api.test.segnals.com/bots/42/tv-webhook/status");
+
+      await handlers.segnals_get_tv_webhook_status({ bot_id: 42, limit: 999 });
+      expect(mockFetch.mock.calls[1][0]).toBe("https://api.test.segnals.com/bots/42/tv-webhook/status?limit=50");
+
+      await handlers.segnals_get_tv_webhook_status({ bot_id: 42, limit: 0 });
+      expect(mockFetch.mock.calls[2][0]).toBe("https://api.test.segnals.com/bots/42/tv-webhook/status?limit=1");
+    });
   });
 });
