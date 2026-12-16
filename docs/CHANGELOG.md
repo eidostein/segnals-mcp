@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+### Added
+- Universal News Trading (`MT5`, `Bybit`, `Phemex` — Demo & Live), read-only account risk limits (`get_account_risk_limits`), TradingView webhook status (`get_tv_webhook_status`), MT5 Multi-TP & Swap Cost Filter support, and upgraded risk analyzer (`50` tools total).
+- Interactive bilingual EN/DE YouTube walkthroughs on the hosted `https://mcp.segnals.com/` landing page.
+
 ## [0.3.3] — 2026-12-15
 
 ### Added
