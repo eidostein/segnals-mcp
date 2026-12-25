@@ -83,7 +83,7 @@ describe("Meta tools", () => {
 
       expect(result.isError).toBe(true);
       expect(result.content[0].text).toContain("Settings → API Keys");
-      expect(result.content[0].text).toContain("segnals.com");
+      expect(result.content[0].text).toContain("https://segnals.com/settings?tab=apikeys");
     });
   });
 
@@ -95,9 +95,14 @@ describe("Meta tools", () => {
       expect(data.server).toBe("segnals-mcp");
       expect(data.tools).toEqual(TOOL_CATALOG);
       expect(data.tools.length).toBe(50);
-      expect(data.resources).toHaveLength(1);
+      expect(data.resources).toHaveLength(2);
       expect(data.resources[0].uri_template).toBe("segnals://settings/{engine}");
       expect(data.resources[0].engines).toEqual(["mt5", "bybit", "phemex", "grid"]);
+      expect(data.resources[1].uri).toBe("segnals://onboarding/guide");
+      expect(data.prompts.map((p: { name: string }) => p.name).sort()).toEqual([
+        "morning_briefing",
+        "setup_my_first_bot",
+      ]);
     });
   });
 

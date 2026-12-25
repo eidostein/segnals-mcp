@@ -100,6 +100,7 @@ const { tools: listedTools } = await mcpClient.listTools();
 const instructions = mcpClient.getInstructions() ?? "";
 const { resourceTemplates } = await mcpClient.listResourceTemplates();
 const { resources } = await mcpClient.listResources();
+const { prompts } = await mcpClient.listPrompts();
 await mcpClient.close();
 
 // The built server tells the agent to read the catalog first, and offers it as a resource.
@@ -114,9 +115,17 @@ if (JSON.stringify(templates) !== JSON.stringify(["segnals://settings/{engine}"]
   console.error(`\n❌ FAIL: resource templates are ${JSON.stringify(templates)}`);
   process.exit(1);
 }
-const wantEngines = ["mt5", "bybit", "phemex", "grid"].map((engine) => `segnals://settings/${engine}`);
-if (JSON.stringify(engines) !== JSON.stringify(wantEngines)) {
+const wantResources = [
+  "segnals://onboarding/guide",
+  ...["mt5", "bybit", "phemex", "grid"].map((engine) => `segnals://settings/${engine}`),
+];
+if (JSON.stringify([...engines].sort()) !== JSON.stringify([...wantResources].sort())) {
   console.error(`\n❌ FAIL: resources/list answers ${JSON.stringify(engines)}`);
+  process.exit(1);
+}
+const promptNames = prompts.map((p) => p.name).sort();
+if (JSON.stringify(promptNames) !== JSON.stringify(["morning_briefing", "setup_my_first_bot"])) {
+  console.error(`\n❌ FAIL: prompts/list answers ${JSON.stringify(promptNames)}`);
   process.exit(1);
 }
 

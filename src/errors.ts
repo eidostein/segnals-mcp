@@ -9,6 +9,7 @@
  */
 
 import { isConnectorMode, RECONNECT_HINT } from "./mode.js";
+import { SEGNALS_LINKS } from "./links.js";
 
 /**
  * Base class for all Segnals API errors.
@@ -38,7 +39,7 @@ export class ApiKeyError extends SegnalsApiError {
     super(
       isConnectorMode()
         ? `This Segnals connection has ended or expired. ${RECONNECT_HINT}`
-        : `Your Segnals API key is invalid or expired. ${detail ?? "Generate a new one in Settings → API Keys at https://segnals.com."}`,
+        : `Your Segnals API key is invalid or expired. ${detail ?? `Generate a new one in Settings → API Keys at ${SEGNALS_LINKS.apiKeys}.`}`,
       401,
       "invalid_api_key",
     );

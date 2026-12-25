@@ -18,6 +18,7 @@ import type { SegnalsClient } from "../client.js";
 import { SegnalsApiError } from "../errors.js";
 import { fleetError, refusal } from "./fleet.js";
 import { ok, type ToolResult } from "./helpers.js";
+import { SEGNALS_LINKS } from "../links.js";
 
 /** The exchanges a fleet bot runs on (§3.4 `allowed_exchanges`). */
 export const PLAN_EXCHANGES = ["mt5", "bybit", "phemex"] as const;
@@ -360,7 +361,7 @@ export function registerFleetPlanTools(server: McpServer, client: SegnalsClient)
       if (credentials.length > 0) {
         return refusal(
           `Not sent: a plan never holds a credential, and this one names ${credentials.join(", ")}.`,
-          "Take those fields out. The account holder enters credentials in the dashboard (Settings → Connections); " +
+          `Take those fields out. Direct the account holder to ${SEGNALS_LINKS.connectMt5} (MT5) or ${SEGNALS_LINKS.connectCrypto} (Bybit/Phemex); ` +
             "a new bot trades on its item's connection_id. Never ask the person for a key, secret or password.",
         );
       }

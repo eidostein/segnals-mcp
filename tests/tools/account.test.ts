@@ -108,6 +108,12 @@ describe("Account tools", () => {
       expect(text).not.toContain("api_key");
       expect(text).not.toContain("secret");
       expect(text).not.toContain("password");
+      expect(data.links.add_mt5).toBe("https://segnals.com/settings?tab=connections&section=mt5");
+      expect(data.links.add_crypto).toBe("https://segnals.com/settings?tab=connections&section=crypto");
+      expect(data.links.add_telegram).toBe("https://segnals.com/settings?tab=connections&section=telegram");
+      expect(data.links.create_bot).toBe("https://segnals.com/bots-manager?create=true");
+      expect(data.note).toContain("https://segnals.com/settings?tab=connections&section=mt5");
+      expect(data.note).not.toMatch(/https:\/\/segnals\.com(?![/?a-zA-Z0-9])/);
     });
   });
 
@@ -147,6 +153,8 @@ describe("Account tools", () => {
       expect(data.limits[0].headroom_pct).toBe(75.9);
       expect(data.limits[0].auto_pause_bots).toBe(true);
       expect(data.note).toContain("human-only");
+      expect(data.note).toContain("https://segnals.com/settings?tab=risk");
+      expect(data.links.risk_limits).toBe("https://segnals.com/settings?tab=risk");
     });
 
     it("surfaces API errors cleanly", async () => {
