@@ -11,6 +11,8 @@ import type { UserProfile } from "../types.js";
 import { ok, err, isUseFleetPlans } from "./helpers.js";
 import { ENGINES } from "./fleet.js";
 import { isConnectorMode, RECONNECT_HINT } from "../mode.js";
+import { SEGNALS_LINKS } from "../links.js";
+import { PROMPT_CATALOG } from "../prompts/onboarding.js";
 
 /** All available tools with their required scopes */
 const TOOL_CATALOG = [
@@ -143,7 +145,7 @@ export function registerMetaTools(server: McpServer, client: SegnalsClient): voi
           result.content[0].text += isConnectorMode()
             ? `\n\nTo fix this: ${RECONNECT_HINT}`
             : "\n\nTo fix this:\n" +
-              "1. Go to https://segnals.com → Settings → API Keys\n" +
+              `1. Open [Scoped MCP API Keys (Settings → API Keys)](${SEGNALS_LINKS.apiKeys})\n` +
               "2. Generate a new key with the scopes you need\n" +
               "3. Set SEGNALS_API_KEY in your environment\n" +
               "4. Restart the MCP server";
@@ -172,6 +174,7 @@ export function registerMetaTools(server: McpServer, client: SegnalsClient): voi
         transport: isConnectorMode() ? "http" : "stdio",
         tools: TOOL_CATALOG,
         resources: RESOURCE_CATALOG,
+        prompts: PROMPT_CATALOG,
         note: "Tools marked with scope '(any valid key)' work with any valid API key. segnals_list_accounts needs no scope for the labels and key modes, which it reads locally. Other tools require the listed scope to be granted to your key. manage:fleet is held only by a master key, which the account holder creates in Settings → Bot manager; segnals_get_fleet, segnals_fleet_report and the plan tools (segnals_plan_fleet, segnals_get_fleet_plan, segnals_apply_fleet_plan, segnals_stop_all_fleet) answer a master key only. A master key gets use_fleet_plans from any other tool whose route it may not use: it changes its fleet through plans only. With several accounts, each tool call names one with the account argument, and the scopes are that account's key's.",
       });
     },

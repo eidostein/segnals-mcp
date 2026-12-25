@@ -32,6 +32,7 @@ import {
 import { PlatformAuth, PlatformUnavailable, type TokenCheck } from "./platform-auth.js";
 import { registerSettingsResource } from "./resources/settings.js";
 import { registerOnboardingResource } from "./resources/onboarding.js";
+import { registerOnboardingPrompts } from "./prompts/onboarding.js";
 import { registerAllTools } from "./tools/index.js";
 import { TOOL_CATALOG } from "./tools/meta.js";
 
@@ -415,6 +416,7 @@ export function createHostedServer(
     registerAllTools(server, accounts);
     registerSettingsResource(server, accounts);
     registerOnboardingResource(server);
+    registerOnboardingPrompts(server);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

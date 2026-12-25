@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SegnalsClient } from "../client.js";
 import { ok, err } from "./helpers.js";
+import { SEGNALS_LINKS } from "../links.js";
 import { SAFETY_DISCLAIMER } from "./meta.js";
 import { riskWarnings, STOP_LOSS_LEFT_TO_DEFAULT } from "./risk.js";
 
@@ -83,7 +84,7 @@ IMPORTANT: Never include exchange API keys/secrets in the config.`,
             preview: "REJECTED: Config contains exchange credentials.",
             rejected_keys: rejected,
             instruction: "Never pass exchange API keys or MT5 passwords via MCP. " +
-              "Enter credentials at segnals.com → Settings → Connections.",
+              `Direct the user to ${SEGNALS_LINKS.connectMt5} (MT5) or ${SEGNALS_LINKS.connectCrypto} (Bybit/Phemex).`,
           });
         }
 

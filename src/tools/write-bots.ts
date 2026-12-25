@@ -19,6 +19,7 @@ import { SegnalsApiError } from "../errors.js";
 import type { BotDetail, TakeProfitTarget } from "../types.js";
 import { CAPITAL_CURRENCIES } from "./fleet-plans.js";
 import { ok, err, isUseFleetPlans } from "./helpers.js";
+import { SEGNALS_LINKS } from "../links.js";
 import { SAFETY_DISCLAIMER } from "./meta.js";
 import { NEWS_IMPACTS } from "./news.js";
 import { mergeConfig, riskWarnings } from "./risk.js";
@@ -297,7 +298,7 @@ export function registerWriteBotTools(server: McpServer, client: SegnalsClient):
 
 TWO-STEP CONFIRMATION: Call without confirm (or confirm: false) to preview. Call with confirm: true to execute.
 The new bot starts in 'stopped' state — it will NOT start trading automatically.
-IMPORTANT: Never ask for or accept exchange API keys/secrets — users enter those in the Segnals dashboard (Settings → Connections).`,
+IMPORTANT: Never ask for or accept exchange API keys/secrets — direct users to ${SEGNALS_LINKS.connectMt5} (MT5) or ${SEGNALS_LINKS.connectCrypto} (Bybit/Phemex).`,
     {
       exchange: z.enum(["bybit", "phemex", "mt5"]).describe("Exchange to create the bot for"),
       confirm: z.boolean().optional().default(false).describe("Set to true to execute after previewing"),
@@ -385,7 +386,7 @@ IMPORTANT: Never include exchange API keys/secrets in the config — users enter
               preview: "REJECTED: Config contains exchange credentials.",
               rejected_keys: rejected,
               instruction: "Never pass exchange API keys or MT5 passwords via MCP. " +
-                "Enter credentials at segnals.com → Settings → Connections.",
+                `Direct the user to ${SEGNALS_LINKS.connectMt5} (MT5) or ${SEGNALS_LINKS.connectCrypto} (Bybit/Phemex).`,
             });
           }
 
@@ -470,8 +471,8 @@ IMPORTANT: The bot must have exchange credentials configured in the dashboard be
             preview: `Will start bot #${bot_id}. ` +
               "IMPORTANT: Starting can take a few minutes. The bot status will progress through " +
               "'starting' → 'warming_up' → 'running'. This cold-start behavior is normal. " +
-              "Make sure the bot has exchange credentials configured in the dashboard " +
-              "(Settings → Connections) before starting.",
+              "Make sure the bot has exchange credentials configured via " +
+              `${SEGNALS_LINKS.connectMt5} (MT5) or ${SEGNALS_LINKS.connectCrypto} (Bybit/Phemex) before starting.`,
             disclaimer: SAFETY_DISCLAIMER,
             warnings: [],
             instruction: "To proceed, call segnals_start_bot again with confirm: true",

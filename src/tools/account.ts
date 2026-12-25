@@ -9,6 +9,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SegnalsClient } from "../client.js";
 import type { UserProfile, ConnectionStatus, AccountRiskLimitsResponse } from "../types.js";
 import { ok, err } from "./helpers.js";
+import { SEGNALS_LINKS } from "../links.js";
 
 export function registerAccountTools(server: McpServer, client: SegnalsClient): void {
   // ── segnals_get_account ──
@@ -81,7 +82,19 @@ export function registerAccountTools(server: McpServer, client: SegnalsClient): 
         );
         return ok({
           connections: data.connections,
-          note: "true = connected, false = not connected. To add connections, go to Settings → Connections at https://segnals.com.",
+          links: {
+            add_mt5: SEGNALS_LINKS.connectMt5,
+            add_crypto: SEGNALS_LINKS.connectCrypto,
+            add_telegram: SEGNALS_LINKS.connectTelegram,
+            create_bot: SEGNALS_LINKS.createBot,
+            start_ai: SEGNALS_LINKS.startAi,
+            fast_track_guide: SEGNALS_LINKS.fastTrackGuide,
+          },
+          note:
+            `true = connected, false = not connected. Send exact 1-tap links: ` +
+            `[Add MT5 (Forex / Gold) Credentials](${SEGNALS_LINKS.connectMt5}), ` +
+            `[Add Bybit / Phemex (Crypto) API Keys](${SEGNALS_LINKS.connectCrypto}), or ` +
+            `[Connect Telegram Alerts](${SEGNALS_LINKS.connectTelegram}).`,
         });
       } catch (error) {
         return err(error);
@@ -107,7 +120,10 @@ export function registerAccountTools(server: McpServer, client: SegnalsClient): 
         return ok({
           evaluated_at: data.evaluated_at,
           limits: Array.isArray(data.limits) ? data.limits : [],
-          note: "Read-only portfolio circuit-breaker status. Changing or resetting account risk limits is human-only in the Segnals web Settings UI (https://segnals.com → Settings).",
+          links: {
+            risk_limits: SEGNALS_LINKS.riskLimits,
+          },
+          note: `Read-only portfolio circuit-breaker status. Changing or resetting account risk limits is human-only at [Global Risk & Daily Loss Limits](${SEGNALS_LINKS.riskLimits}).`,
         });
       } catch (error) {
         return err(error);

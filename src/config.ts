@@ -8,6 +8,7 @@
  */
 
 import { closeSync, fstatSync, openSync, readFileSync } from "node:fs";
+import { SEGNALS_LINKS } from "./links.js";
 
 export interface SegnalsConfig {
   /** The user's Segnals API key (sk_live_* or sk_test_*) */
@@ -49,8 +50,8 @@ export function loadConfig(): SegnalsConfig {
 ║  No SEGNALS_API_KEY found in your environment.               ║
 ║                                                              ║
 ║  To get started:                                             ║
-║  1. Sign in at https://segnals.com                           ║
-║  2. Go to Settings → API Keys                                ║
+║  1. Open ${SEGNALS_LINKS.apiKeys}      ║
+║     (Settings → API Keys)                                    ║
 ║  3. Generate a new key with the scopes you need              ║
 ║  4. Set it in your environment:                              ║
 ║                                                              ║
@@ -73,7 +74,7 @@ export function loadConfig(): SegnalsConfig {
       `\n  Error: SEGNALS_API_KEY has an invalid format.\n` +
         `  Expected: sk_live_<random> or sk_test_<random>\n` +
         `  Got: ${apiKey.substring(0, 8)}...\n\n` +
-        `  Generate a valid key at https://segnals.com → Settings → API Keys\n`,
+        `  Generate a valid key at ${SEGNALS_LINKS.apiKeys} (Settings → API Keys)\n`,
     );
     process.exit(1);
   }
