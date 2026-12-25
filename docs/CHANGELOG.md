@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
+### Added
+- Stage-aware **AI Onboarding & Broker Concierge** (`segnals://onboarding/guide`), canonical 16 phone-first 1-tap deep links (`src/links.ts`), and 4 official partner broker/exchange onboarding links (`Bybit`, `TegasFX`, `Solantis`, `Phemex`) with zero-credential, UWG-compliant Demo-first guidance (#26).
+- Phone-first guided MCP prompts `setup_my_first_bot` (3-question beginner builder) and `morning_briefing` (30-second mobile portfolio & risk summary), advertised in `segnals_get_capabilities` (`prompts`).
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

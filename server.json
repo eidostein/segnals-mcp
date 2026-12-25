@@ -3,7 +3,7 @@
   "name": "io.github.eidostein/segnals-mcp",
   "title": "Segnals",
   "description": "Connect AI agents to Segnals trading bots, live performance analytics, marketplace, and market news.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "websiteUrl": "https://segnals.com",
   "icons": [
     {
@@ -31,7 +31,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/eidostein/segnals-mcp:0.4.0",
+      "identifier": "ghcr.io/eidostein/segnals-mcp:0.4.1",
       "transport": {
         "type": "stdio"
       },
