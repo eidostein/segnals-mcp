@@ -170,7 +170,7 @@ export function registerMetaTools(server: McpServer, client: SegnalsClient): voi
     async () => {
       return ok({
         server: "segnals-mcp",
-        version: "0.4.0",
+        version: "0.4.1",
         transport: isConnectorMode() ? "http" : "stdio",
         tools: TOOL_CATALOG,
         resources: RESOURCE_CATALOG,

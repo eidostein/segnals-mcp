@@ -36,7 +36,7 @@ import { registerOnboardingPrompts } from "./prompts/onboarding.js";
 import { registerAllTools } from "./tools/index.js";
 import { TOOL_CATALOG } from "./tools/meta.js";
 
-export const SERVER_VERSION = "0.4.0";
+export const SERVER_VERSION = "0.4.1";
 
 export const DEFAULT_ALLOWED_ORIGINS = [
   "https://claude.ai",
