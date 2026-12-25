@@ -87,6 +87,11 @@ const RESOURCE_CATALOG = [
     scope: "(any valid key)",
     reads: "the settings catalog, as segnals_get_settings_catalog answers it, with the program's first account",
   },
+  {
+    uri: "segnals://onboarding/guide",
+    scope: "(any valid key)",
+    reads: "zero-credential, UWG-compliant stage-aware onboarding & partner broker setup guide",
+  },
 ];
 
 const SAFETY_DISCLAIMER = `Segnals MCP — Risk & Safety Disclaimer

@@ -27,6 +27,7 @@ import { loadAccounts } from "./config.js";
 import { Accounts } from "./accounts.js";
 import { registerAllTools } from "./tools/index.js";
 import { registerSettingsResource } from "./resources/settings.js";
+import { registerOnboardingResource } from "./resources/onboarding.js";
 import { SERVER_INSTRUCTIONS } from "./instructions.js";
 import { transportMode, type Transport } from "./mode.js";
 
@@ -49,8 +50,9 @@ async function serveStdio(): Promise<void> {
   // 4. Register all tools; each takes `account`, which picks whose client acts
   registerAllTools(server, accounts);
 
-  // 5. The settings catalog as a resource, segnals://settings/{engine}
+  // 5. Resources: the settings catalog (segnals://settings/{engine}) and onboarding guide (segnals://onboarding/guide)
   registerSettingsResource(server, accounts);
+  registerOnboardingResource(server);
 
   // 6. Start stdio transport
   const transport = new StdioServerTransport();

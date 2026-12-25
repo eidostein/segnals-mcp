@@ -114,8 +114,11 @@ if (JSON.stringify(templates) !== JSON.stringify(["segnals://settings/{engine}"]
   console.error(`\n❌ FAIL: resource templates are ${JSON.stringify(templates)}`);
   process.exit(1);
 }
-const wantEngines = ["mt5", "bybit", "phemex", "grid"].map((engine) => `segnals://settings/${engine}`);
-if (JSON.stringify(engines) !== JSON.stringify(wantEngines)) {
+const wantResources = [
+  "segnals://onboarding/guide",
+  ...["mt5", "bybit", "phemex", "grid"].map((engine) => `segnals://settings/${engine}`),
+];
+if (JSON.stringify([...engines].sort()) !== JSON.stringify([...wantResources].sort())) {
   console.error(`\n❌ FAIL: resources/list answers ${JSON.stringify(engines)}`);
   process.exit(1);
 }
