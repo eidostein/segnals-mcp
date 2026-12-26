@@ -124,7 +124,10 @@ if (JSON.stringify([...engines].sort()) !== JSON.stringify([...wantResources].so
   process.exit(1);
 }
 const promptNames = prompts.map((p) => p.name).sort();
-if (JSON.stringify(promptNames) !== JSON.stringify(["morning_briefing", "setup_my_first_bot"])) {
+if (
+  JSON.stringify(promptNames) !==
+  JSON.stringify(["go_live_and_broker_match", "morning_briefing", "setup_my_first_bot"])
+) {
   console.error(`\n❌ FAIL: prompts/list answers ${JSON.stringify(promptNames)}`);
   process.exit(1);
 }

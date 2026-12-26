@@ -253,6 +253,12 @@ describe("root landing & discovery page (GET / and HEAD /)", () => {
     expect(answer.text).toContain("Read-Only Default Scopes");
     expect(answer.text).toContain("Non-Custodial");
     expect(answer.text).toContain("Zero Credentials Exposed");
+    expect(answer.text).toContain("https://segnals.com/start?focus=ai");
+    expect(answer.text).toContain("https://algopath.academy/en/fast-track");
+    expect(answer.text).toContain("https://algopath.academy/en/go-live");
+    expect(answer.text).toContain("2-Tap Mobile Phone Setup");
+    expect(answer.text).toContain("Claude (iOS / Android / Web)");
+    expect(answer.text).toContain("ChatGPT (Mobile / Web)");
 
     // Zero eager third-party iframes and zero executable scripts (only structured application/ld+json).
     expect(answer.text).not.toMatch(/<iframe\b/i);
@@ -396,10 +402,14 @@ describe("sign-in documents (cases 3, 4, 15)", () => {
   it("case 4: the protected-resource document names this URL and the platform as its one authorization server", async () => {
     for (const path of [
       "/.well-known/oauth-protected-resource/mcp",
+      "/.well-known/oauth-protected-resource/MCP",
+      "/.well-known/oauth-protected-resource/mcp/",
+      "/.well-known/oauth-protected-resource/MCP/",
       "/.well-known/oauth-protected-resource",
+      "/.well-known/oauth-protected-resource/",
     ]) {
       const answer = await send("GET", path);
-      expect(answer.status).toBe(200);
+      expect(answer.status, path).toBe(200);
       const document = JSON.parse(answer.text);
       expect(document.resource).toBe(publicUrl);
       expect(document.authorization_servers).toEqual([platform.issuer]);
@@ -464,11 +474,64 @@ describe("tokens (cases 5, 6, 7, 9)", () => {
 });
 
 describe("requests (case 10)", () => {
-  it("answers 405 to GET and DELETE, 403 to a foreign Origin or Host, serves no Origin, and 413 over 1 MiB", async () => {
+  it("serves HTML on GET/HEAD /mcp (and /MCP, /mcp/, /MCP/) for browsers, keeps non-HTML GET/DELETE 405, and routes POST /MCP identically", async () => {
     const ann = platform.connect("ann");
     const auth = { Authorization: `Bearer ${ann.access}` };
-    expect((await send("GET", "/mcp", auth)).status).toBe(405);
+
+    for (const mcpPath of ["/mcp", "/MCP", "/mcp/", "/MCP/"]) {
+      const htmlGet = await send("GET", mcpPath, {
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      });
+      expect(htmlGet.status, `GET ${mcpPath}`).toBe(200);
+      expect(htmlGet.headers["content-type"]).toBe("text/html; charset=utf-8");
+      expect(htmlGet.headers["x-frame-options"]).toBe("DENY");
+      expect(htmlGet.headers["content-security-policy"]).toBe(
+        "default-src 'none'; style-src 'unsafe-inline'",
+      );
+      expect(htmlGet.text).toContain("Segnals Hosted MCP Server");
+      expect(htmlGet.text).toContain(publicUrl);
+
+      const htmlHead = await send("HEAD", mcpPath, { Accept: "text/html" });
+      expect(htmlHead.status, `HEAD ${mcpPath}`).toBe(200);
+      expect(htmlHead.headers["content-type"]).toBe("text/html; charset=utf-8");
+      expect(Number(htmlHead.headers["content-length"])).toBeGreaterThan(0);
+      expect(htmlHead.text).toBe("");
+
+      const unauthPost = await send(
+        "POST",
+        mcpPath,
+        { "Content-Type": "application/json", Accept: ACCEPT },
+        JSON.stringify({ jsonrpc: "2.0", id: nextId++, method: "initialize", params: {} }),
+      );
+      expect(unauthPost.status, `unauth POST ${mcpPath}`).toBe(401);
+      expect(unauthPost.headers["www-authenticate"]).toBe(
+        `Bearer resource_metadata="http://127.0.0.1:${port}/.well-known/oauth-protected-resource/mcp"`,
+      );
+
+      const authPost = await send(
+        "POST",
+        mcpPath,
+        { ...auth, "Content-Type": "application/json", Accept: ACCEPT },
+        JSON.stringify({ jsonrpc: "2.0", id: nextId++, method: "tools/list", params: {} }),
+      );
+      expect(authPost.status, `auth POST ${mcpPath}`).toBe(200);
+    }
+
+    // Non-HTML GET and DELETE on /mcp still answer 405 Allow: POST
+    for (const headers of [
+      auth,
+      { ...auth, Accept: "application/json" },
+      { ...auth, Accept: "text/event-stream" },
+    ]) {
+      const nonHtmlGet = await send("GET", "/mcp", headers);
+      expect(nonHtmlGet.status).toBe(405);
+      expect(nonHtmlGet.headers["allow"]).toBe("POST");
+      expect(JSON.parse(nonHtmlGet.text)).toEqual({ error: "method_not_allowed" });
+    }
     expect((await send("DELETE", "/mcp", auth)).status).toBe(405);
+
+    // Double trailing slash is not matched by optional single trailing slash normalization
+    expect((await send("GET", "/mcp//", { Accept: "text/html" })).status).toBe(404);
     expect(
       (await rpc(ann.access, "tools/list", {}, { Origin: "https://evil.example" })).status,
     ).toBe(403);

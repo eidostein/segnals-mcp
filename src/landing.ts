@@ -1,11 +1,13 @@
 /**
- * Human-readable status & discovery page (`GET /` / `HEAD /`) for the hosted MCP connector.
+ * Human-readable status & discovery page (`GET /`, `HEAD /`, and browser `GET /mcp`) for the hosted MCP connector.
  *
  * Browsers and marketplace reviewers receive a self-contained, zero-external-CDN HTML landing page;
- * CLI and automated discovery clients (non-`text/html` `Accept`) receive a JSON descriptor.
+ * CLI and automated discovery clients (non-`text/html` `Accept`) receive a JSON descriptor on `/`.
  * All dynamic values are sourced from validated `HttpSettings` (never raw `Host` headers) and
  * HTML-escaped to prevent XSS.
  */
+
+import { SEGNALS_LINKS } from "./links.js";
 
 export const DOCS_URL = "https://segnals.com/docs/mcp-and-ai-agents";
 export const WEBSITE_URL = "https://segnals.com";
@@ -358,6 +360,87 @@ export function renderLandingPage(input: RootPageInput): string {
       color: var(--accent);
       white-space: nowrap;
     }
+    .cta-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .cta-btn {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .cta-btn:hover, .cta-btn:focus-visible {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      outline: none;
+    }
+    .cta-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+    .cta-primary:hover, .cta-primary:focus-visible {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #FFFFFF;
+    }
+    .cta-title {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .cta-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .cta-primary .cta-sub {
+      color: rgba(255, 255, 255, 0.9);
+    }
+    .mobile-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .mobile-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .mobile-card h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .mobile-card ol {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .mobile-card li + li {
+      margin-top: 4px;
+    }
+    .mobile-card code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--text);
+      user-select: all;
+    }
     .explain {
       margin: 12px 0 0;
       font-size: 14.5px;
@@ -537,14 +620,48 @@ export function renderLandingPage(input: RootPageInput): string {
         <h2 id="endpoint-heading" class="label">MCP Endpoint URL</h2>
         <div class="endpoint-box">
           <code class="endpoint-url">${endpoint}</code>
-          <span class="endpoint-hint">Click URL to select &amp; copy</span>
+          <span class="endpoint-hint">Tap URL to select &amp; copy</span>
         </div>
         <p class="explain">
           <code>${resourcePath}</code> is a <strong>Streamable HTTP MCP endpoint</strong> (accepts
           <code>POST</code> JSON-RPC requests from Claude, ChatGPT, Antigravity, Cursor, and other
-          MCP clients). <code>GET /</code> is this human-readable status and discovery page; send
-          <code>Accept: application/json</code> for machine-readable server metadata.
+          MCP clients, and shows this guide when opened in a mobile or desktop browser). Send
+          <code>Accept: application/json</code> to <code>GET /</code> for machine-readable server metadata.
         </p>
+        <div class="cta-row" aria-label="Quick Start Actions">
+          <a class="cta-btn cta-primary" href="${escapeHtml(SEGNALS_LINKS.startAi)}" target="_blank" rel="noopener noreferrer">
+            <span class="cta-title">Connect AI in 2 Clicks &rarr;</span>
+            <span class="cta-sub">Guided Segnals OAuth 2.1 start</span>
+          </a>
+          <a class="cta-btn" href="${escapeHtml(SEGNALS_LINKS.fastTrackGuide)}" target="_blank" rel="noopener noreferrer">
+            <span class="cta-title">5-Min Mobile Fast-Track &middot; 7-Day Free Pass</span>
+            <span class="cta-sub">3 Active Demo Bots &middot; $0 &middot; No card</span>
+          </a>
+          <a class="cta-btn" href="${escapeHtml(SEGNALS_LINKS.goLiveGuide)}" target="_blank" rel="noopener noreferrer">
+            <span class="cta-title">Go-Live Broker &amp; Starter Setup</span>
+            <span class="cta-sub">TegasFX, Solantis &amp; Bybit walkthrough</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="mobile-setup-heading">
+        <h2 id="mobile-setup-heading" class="label">2-Tap Mobile Phone Setup (iOS &amp; Android)</h2>
+        <div class="mobile-steps">
+          <div class="mobile-card">
+            <h3>Claude (iOS / Android / Web)</h3>
+            <ol>
+              <li>Open <strong>Settings &rarr; Connectors &rarr; Add custom connector</strong>.</li>
+              <li>Paste <code>${endpoint}</code> (case-insensitive <code>/mcp</code>) and tap <strong>Add</strong>, then tap <strong>Connect</strong> and sign in to Segnals.</li>
+            </ol>
+          </div>
+          <div class="mobile-card">
+            <h3>ChatGPT (Mobile / Web)</h3>
+            <ol>
+              <li>Open <strong>Settings &rarr; Apps &amp; Connectors &rarr; Create</strong> (enable Developer Mode if hidden).</li>
+              <li>Paste <code>${endpoint}</code>, choose <strong>OAuth</strong>, tap <strong>Create</strong>, and press <strong>Allow</strong> on Segnals.</li>
+            </ol>
+          </div>
+        </div>
       </section>
 
       <section class="grid" aria-label="Security and capabilities summary">

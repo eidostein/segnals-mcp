@@ -22,7 +22,8 @@ export const SEGNALS_LINKS = {
   createBotBybit: "https://segnals.com/bots-manager?create=true&exchange=bybit",
   marketplace: "https://segnals.com/marketplace",
   upgrade: "https://segnals.com/upgrade",
-  fastTrackGuide: "https://algopath.academy/fast-track",
+  fastTrackGuide: "https://algopath.academy/en/fast-track",
+  goLiveGuide: "https://algopath.academy/en/go-live",
 } as const;
 
 export const PARTNER_LINKS = {
@@ -44,7 +45,7 @@ export const PARTNER_LINKS = {
   phemex: {
     name: "Phemex",
     code: "EJSNS7",
-    url: "https://phemex.com/de/register?group=8304&referralCode=EJSNS7",
+    url: "https://phemex.com/register?group=8304&referralCode=EJSNS7",
   },
 } as const;
 
@@ -68,6 +69,7 @@ Always send the exact Markdown link for the user's next step:
 - [Copy Verified Templates (Marketplace)](${SEGNALS_LINKS.marketplace})
 - [Upgrade to Annual Pro / VIP](${SEGNALS_LINKS.upgrade})
 - [Public 5-Minute Mobile Fast-Track Guide](${SEGNALS_LINKS.fastTrackGuide})
+- [Stage-2 Go-Live Broker & Starter Walkthrough](${SEGNALS_LINKS.goLiveGuide})
 
 ### Official Partner Broker & Exchange Links
 - [${PARTNER_LINKS.bybit.name} (Code ${PARTNER_LINKS.bybit.code} — Free $0 Demo + Live Crypto)](${PARTNER_LINKS.bybit.url})

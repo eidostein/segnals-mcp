@@ -40,7 +40,7 @@ async function serveStdio(): Promise<void> {
   const server = new McpServer(
     {
       name: "segnals-mcp",
-      version: "0.4.1",
+      version: "0.4.2",
     },
     { instructions: SERVER_INSTRUCTIONS },
   );

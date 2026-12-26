@@ -51,9 +51,10 @@ hosted server acts only with the token each request carries.
 | Route | Answer |
 |---|---|
 | `GET /`, `HEAD /` | Human-readable HTML status and discovery page when `Accept` includes `text/html`; JSON server descriptor otherwise |
-| `POST /mcp` | The MCP endpoint. Stateless: no session, JSON answers. A missing or ended token gets 401 with `WWW-Authenticate: Bearer resource_metadata="…"` |
-| `GET /mcp`, `DELETE /mcp` | 405 |
-| `GET /.well-known/oauth-protected-resource/mcp` (and without `/mcp`) | RFC 9728: this resource and the platform as its one authorization server |
+| `POST /mcp` (case-insensitive, optional trailing `/`) | The MCP endpoint. Stateless: no session, JSON answers. A missing or ended token gets 401 with `WWW-Authenticate: Bearer resource_metadata="…"` |
+| `GET /mcp`, `HEAD /mcp` (`Accept: text/html`) | Human-readable HTML setup and discovery page for mobile and desktop browsers |
+| `GET /mcp` (non-HTML), `DELETE /mcp` | 405 |
+| `GET /.well-known/oauth-protected-resource/mcp` (case-insensitive, optional trailing `/`, and without `/mcp`) | RFC 9728: this resource and the platform as its one authorization server |
 | `GET /.well-known/oauth-authorization-server` | 404. That document is the platform's |
 | `GET /healthz` | `version`, `commit`, `transport`, `ready`. Answers on any host |
 

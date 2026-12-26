@@ -4,6 +4,7 @@
  * Prompts:
  * - setup_my_first_bot: Plain-English 3-question beginner bot builder
  * - morning_briefing: 30-second phone morning briefing
+ * - go_live_and_broker_match: Personalized Go-Live broker & plan match (Demo -> Live graduation)
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -22,6 +23,12 @@ export const PROMPT_CATALOG = [
     title: "30-Second Phone Morning Briefing",
     description:
       "30-second phone-friendly summary of open positions, 24h closed P&L, active bot health, risk headroom, and any action needed — with direct 1-tap clickable links.",
+  },
+  {
+    name: "go_live_and_broker_match",
+    title: "Personalized Go-Live Broker & Plan Match (Demo -> Live Graduation)",
+    description:
+      "Inspects your live connections, bots, and subscription tier first, then matches you to the right partner broker (TegasFX, Solantis $100 USC Pro Cent Trader, Bybit, Phemex) and plan path (Go-Live Starter, TegasFX Funded Bundle, or Annual /upgrade) with 1-tap links and factual risk disclosure.",
   },
 ] as const;
 
@@ -85,6 +92,41 @@ Keep it short, scannable, Demo-vs-Live labelled, and free of raw JSON or develop
 - NEVER ask for passwords or API secrets in chat, and require explicit human confirmation before starting or modifying any bot.`;
 }
 
+export function buildGoLiveAndBrokerMatchText(account?: string): string {
+  return `${accountScopeNote(account)}Deliver a **Personalized Go-Live Broker & Plan Match (Demo -> Live Graduation)** for a user on a phone.
+
+### Step 1 — Inspect Live Connections, Bots & Subscription Tier First
+Call \`segnals_whoami\`, \`segnals_get_account\`, \`segnals_get_subscription\`, \`segnals_list_connections\`, \`segnals_list_bots\`, and \`segnals_get_account_risk_limits\` (or \`segnals_get_fleet\` + \`segnals_fleet_report\` for master keys), and read \`segnals://onboarding/guide\`.
+Identify:
+- Which venues are already connected (Demo vs Live) and whether any Demo bot is running cleanly.
+- Their current plan: Public Free (\`0\` bots), **7-Day Free Promo Pass** (\`3\` Active Demo Bots, \`$0\`, no credit card — activated via [Public 5-Minute Mobile Fast-Track Guide](${SEGNALS_LINKS.fastTrackGuide})), Starter (\`2\` bots), or Bronze/Silver/Gold/VIP (\`5–50\` bots).
+
+### Step 2 — Match the Exact Partner Broker Track
+Recommend the single best broker track for their market preference and starting capital (non-custodial; funds always stay in the user's own broker/exchange with trade-only credentials — NEVER ask for passwords or API secrets in chat):
+1. **${PARTNER_LINKS.tegasfx.name} (Primary MT5 Forex, Gold \`XAUUSD\` & Indices — Zero VPS + Funded Bundles):**
+   - Link: [${PARTNER_LINKS.tegasfx.name} (ID ${PARTNER_LINKS.tegasfx.code})](${PARTNER_LINKS.tegasfx.url})
+   - Zero VPS needed, standard symbol names (no suffix needed), and supports **TegasFX Funded Account Bundles** (\`$1,000\` Bronze = \`5\` bot slots, \`$3,000\` Silver = \`10\` bot slots, \`$5,000\` Gold = \`20\` bot slots unlocked automatically via signed webhook).
+2. **${PARTNER_LINKS.solantis.name} (Best Low-Capital Live MT5 Bridge — \`$100\` \`USC\` Pro Cent Trader):**
+   - Link: [${PARTNER_LINKS.solantis.name} (ID ${PARTNER_LINKS.solantis.code})](${PARTNER_LINKS.solantis.url})
+   - \`$100\` on a **\`USC\` Pro Cent Trader** account = \`10,000\` trading cents for conservative micro-lot sizing.
+   - **CRITICAL COACHING DETAIL:** Tell the user to choose **"Pro Cent Trader"** (never *Follower*, which cannot place its own bot orders), note that \`USC\` Cent is Live-only (use standard USD Demo for \`$0\` practice), and reassure them that Segnals **automatically configures the \`.c\` symbol suffix** for \`Solantis + USC\`.
+3. **${PARTNER_LINKS.bybit.name} (#1 Crypto Perpetuals — 24/7 incl. Weekends):**
+   - Link: [${PARTNER_LINKS.bybit.name} (Code ${PARTNER_LINKS.bybit.code})](${PARTNER_LINKS.bybit.url})
+   - Instant \`$0\` Virtual Demo inside a standard Bybit account plus 1-switch Live trade-only API keys (\`Withdrawals OFF\`).
+4. **${PARTNER_LINKS.phemex.name} (Secondary Crypto Perpetuals — Live Mainnet):**
+   - Link: [${PARTNER_LINKS.phemex.name} (Code ${PARTNER_LINKS.phemex.code})](${PARTNER_LINKS.phemex.url})
+   - Live Mainnet trading with trade-only API keys (\`Withdrawals OFF\`).
+
+### Step 3 — Match the Exact Plan Path (No Confusion Between Starter & Annual)
+- **Keeping 1 MT5 Forex/Gold bot + 1 Crypto 24/7 bot (\`2\` active Cloud Bot slots + 18-Lesson Academy) running past the 7-Day Free Pass on flexible monthly billing:** send [Stage-2 Go-Live Broker & Starter Walkthrough](${SEGNALS_LINKS.goLiveGuide}) (\`$97\` Month 1 with code \`ALEX50\`, then \`$47/mo\`, cancel anytime).
+- **Diversified \`5–50\` bot fleets:** either unlock a **TegasFX Funded Bundle (\`5 / 10 / 20\` bots)** via [${PARTNER_LINKS.tegasfx.name}](${PARTNER_LINKS.tegasfx.url}) or choose **Annual Bronze / Silver / Gold / VIP** on [Upgrade to Annual Pro / VIP](${SEGNALS_LINKS.upgrade}) and [Billing & Order Activation](${SEGNALS_LINKS.billing}) (note: \`/upgrade\` displays Annual packages only; the Starter monthly package is exclusively on [Stage-2 Go-Live Broker & Starter Walkthrough](${SEGNALS_LINKS.goLiveGuide})).
+
+### Step 4 — 1-Tap Setup Links & Mandatory Factual Risk Disclosure
+- Give 1 clear next action per message with clickable deep links: [Add MT5 (Forex / Gold) Credentials](${SEGNALS_LINKS.connectMt5}), [Add Bybit / Phemex (Crypto) API Keys](${SEGNALS_LINKS.connectCrypto}), [Global Risk & Daily Loss Limits](${SEGNALS_LINKS.riskLimits}), and [2FA Security](${SEGNALS_LINKS.security2fa}).
+- Present \`segnals_get_safety_disclaimer\`, check declared capital (\`segnals_get_bot_capital\` / \`segnals_set_bot_capital\`), and state clearly: **algorithmic trading carries significant risk of financial loss; Demo or backtest results do not guarantee Live outcomes; never promise profits or guaranteed returns.**
+- Always label **Demo vs Live (real-money risk)** explicitly and require human confirmation before starting or modifying any live bot.`;
+}
+
 export function registerOnboardingPrompts(server: McpServer): void {
   server.registerPrompt(
     "setup_my_first_bot",
@@ -136,6 +178,34 @@ export function registerOnboardingPrompts(server: McpServer): void {
           content: {
             type: "text",
             text: buildMorningBriefingText(account),
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "go_live_and_broker_match",
+    {
+      title: "Personalized Go-Live Broker & Plan Match (Demo -> Live Graduation)",
+      description:
+        "Inspects live connections, bots, and subscription tier first, then matches you to TegasFX, Solantis ($100 USC Pro Cent Trader), Bybit, or Phemex and the right plan (Go-Live Starter, TegasFX Funded Bundle, or Annual /upgrade) with 1-tap links and factual risk disclosure.",
+      argsSchema: {
+        account: z
+          .string()
+          .optional()
+          .describe("Optional Segnals account label when multiple accounts are configured"),
+      },
+    },
+    async ({ account }) => ({
+      description:
+        "Personalized Demo-to-Live broker & plan concierge with 1-tap links and mandatory factual risk disclosure.",
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: buildGoLiveAndBrokerMatchText(account),
           },
         },
       ],

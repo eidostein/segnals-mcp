@@ -100,6 +100,7 @@ describe("Meta tools", () => {
       expect(data.resources[0].engines).toEqual(["mt5", "bybit", "phemex", "grid"]);
       expect(data.resources[1].uri).toBe("segnals://onboarding/guide");
       expect(data.prompts.map((p: { name: string }) => p.name).sort()).toEqual([
+        "go_live_and_broker_match",
         "morning_briefing",
         "setup_my_first_bot",
       ]);

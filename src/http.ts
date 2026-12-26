@@ -8,8 +8,9 @@
  *
  * Routes:
  *   GET    /, HEAD /                                 HTML landing/discovery page (Accept: text/html) or JSON descriptor
- *   POST   /mcp                                      the MCP endpoint (JSON answers, no session)
- *   GET    /mcp, DELETE /mcp                         405
+ *   POST   /mcp (case-insensitive, opt. trailing /)  the MCP endpoint (JSON answers, no session)
+ *   GET    /mcp, HEAD /mcp (Accept: text/html)       HTML landing/discovery page (for mobile/desktop browsers)
+ *   GET    /mcp (non-HTML), DELETE /mcp              405
  *   GET    /.well-known/oauth-protected-resource[/mcp]   RFC 9728, naming the platform as the one authorization server
  *   GET    /.well-known/oauth-authorization-server   404: that document is the platform's
  *   GET    /healthz                                  version, commit, transport, ready; no secret, no caller data
@@ -36,7 +37,7 @@ import { registerOnboardingPrompts } from "./prompts/onboarding.js";
 import { registerAllTools } from "./tools/index.js";
 import { TOOL_CATALOG } from "./tools/meta.js";
 
-export const SERVER_VERSION = "0.4.1";
+export const SERVER_VERSION = "0.4.2";
 
 export const DEFAULT_ALLOWED_ORIGINS = [
   "https://claude.ai",
@@ -268,6 +269,26 @@ function summarize(body: unknown): { method: string; tool: string | null } {
   return { method, tool };
 }
 
+/** Strip at most one trailing slash (keeping "/" intact) and lowercase for case-insensitive route matching. */
+function normalizeRoutePath(path: string): string {
+  const withoutSingleSlash = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  return withoutSingleSlash.toLowerCase();
+}
+
+function sendRootResponse(
+  req: IncomingMessage,
+  res: ServerResponse,
+  body: string,
+  contentType: string,
+): void {
+  res.writeHead(200, {
+    ...ROOT_SECURITY_HEADERS,
+    "Content-Type": contentType,
+    "Content-Length": String(Buffer.byteLength(body, "utf8")),
+  });
+  res.end(req.method === "HEAD" ? undefined : body);
+}
+
 export function createHostedServer(
   settings: HttpSettings,
   options: HostedServerOptions = {},
@@ -289,6 +310,8 @@ export function createHostedServer(
   };
   const metadataPath = `/.well-known/oauth-protected-resource${settings.resourcePath}`;
   const metadataUrl = `${settings.publicOrigin}${metadataPath}`;
+  const normalizedResourcePath = normalizeRoutePath(settings.resourcePath);
+  const normalizedMetadataPath = normalizeRoutePath(metadataPath);
   const challenge = `Bearer resource_metadata="${metadataUrl}"`;
   let retry: NodeJS.Timeout | null = null;
 
@@ -437,9 +460,21 @@ export function createHostedServer(
     await transport.handleRequest(req, res, body);
   }
 
+  function landingInput() {
+    return {
+      version: SERVER_VERSION,
+      publicUrl: settings.publicUrl,
+      publicOrigin: settings.publicOrigin,
+      resourcePath: settings.resourcePath,
+      toolCount: TOOL_CATALOG.length,
+      ready: state.ready,
+    };
+  }
+
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const started = Date.now();
     const path = (req.url ?? "/").split("?")[0];
+    const normalizedPath = normalizeRoutePath(path);
 
     if (path === "/healthz" && req.method === "GET") {
       json(res, 200, {
@@ -466,26 +501,22 @@ export function createHostedServer(
         json(res, 405, { error: "method_not_allowed" }, { Allow: "GET, HEAD" });
         return;
       }
-      const input = {
-        version: SERVER_VERSION,
-        publicUrl: settings.publicUrl,
-        publicOrigin: settings.publicOrigin,
-        resourcePath: settings.resourcePath,
-        toolCount: TOOL_CATALOG.length,
-        ready: state.ready,
-      };
+      const input = landingInput();
       const isHtml = acceptsHtml(req.headers.accept);
       const body = isHtml ? renderLandingPage(input) : JSON.stringify(buildRootDescriptor(input));
-      res.writeHead(200, {
-        ...ROOT_SECURITY_HEADERS,
-        "Content-Type": isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8",
-        "Content-Length": String(Buffer.byteLength(body, "utf8")),
-      });
-      res.end(req.method === "HEAD" ? undefined : body);
+      sendRootResponse(
+        req,
+        res,
+        body,
+        isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8",
+      );
       return;
     }
 
-    if (path === metadataPath || path === "/.well-known/oauth-protected-resource") {
+    if (
+      normalizedPath === normalizedMetadataPath ||
+      normalizedPath === "/.well-known/oauth-protected-resource"
+    ) {
       if (req.method !== "GET") {
         json(res, 405, { error: "method_not_allowed" }, { Allow: "GET" });
       } else if (!state.ready) {
@@ -495,12 +526,16 @@ export function createHostedServer(
       }
       return;
     }
-    if (path === settings.resourcePath) {
-      if (req.method !== "POST") {
-        json(res, 405, { error: "method_not_allowed" }, { Allow: "POST" });
+    if (normalizedPath === normalizedResourcePath) {
+      if (req.method === "POST") {
+        await handleMcp(req, res, started);
         return;
       }
-      await handleMcp(req, res, started);
+      if ((req.method === "GET" || req.method === "HEAD") && acceptsHtml(req.headers.accept)) {
+        sendRootResponse(req, res, renderLandingPage(landingInput()), "text/html; charset=utf-8");
+        return;
+      }
+      json(res, 405, { error: "method_not_allowed" }, { Allow: "POST" });
       return;
     }
     json(res, 404, { error: "not_found" });

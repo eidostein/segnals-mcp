@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-26
+
+### Fixed
+- Hosted HTTP connector (`src/http.ts`): opening `/mcp`, `/MCP`, `/mcp/`, or `/MCP/` in a mobile or desktop browser (`GET`/`HEAD` with `Accept: text/html`) now serves the HTML setup & discovery page (`200 OK`) instead of `405 method_not_allowed`, while non-HTML `GET /mcp` (e.g., `Accept: application/json`, `text/event-stream`) still returns `405` (`Allow: POST`).
+- Case-insensitive & optional single trailing slash normalization for both `/mcp` (`POST` & HTML `GET`/`HEAD`) and `/.well-known/oauth-protected-resource/mcp` (e.g., `/MCP`, `/mcp/`).
+- Updated `fastTrackGuide` (`https://algopath.academy/en/fast-track`) and `PARTNER_LINKS.phemex.url` (`https://phemex.com/register?group=8304&referralCode=EJSNS7`, international English URL).
+
+### Added
+- Mobile-first 2-Tap Setup instructions (Claude iOS/Android/Web & ChatGPT Mobile/Web) and 1-tap action links (`Connect AI in 2 Clicks`, `5-Min Mobile Fast-Track · 7-Day Free Pass`, `Go-Live Broker & Starter Setup`) on the hosted HTML landing page (`src/landing.ts`).
+- `goLiveGuide` (`https://algopath.academy/en/go-live`) in `src/links.ts`, updated partner & plan concierge guidance (7-Day Free Promo Pass vs Free Tier, TegasFX Funded Account Bundles, Solantis `$100` `USC` **Pro Cent Trader** + auto `.c` suffix coaching, Bybit `$0` Virtual Demo, Phemex Live Mainnet, Go-Live `$97`/`$47/mo` Starter vs Annual `/upgrade`), and the 3rd MCP prompt `go_live_and_broker_match`.
+
 ## [0.4.1] - 2026-12-25
 
 ### Added

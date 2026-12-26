@@ -19,6 +19,7 @@ import { createHostedServer, loadHttpSettings, type HostedServer } from "../src/
 import { SERVER_INSTRUCTIONS } from "../src/instructions.js";
 import { PARTNER_LINKS, SEGNALS_LINKS } from "../src/links.js";
 import {
+  buildGoLiveAndBrokerMatchText,
   buildMorningBriefingText,
   buildSetupMyFirstBotText,
   PROMPT_CATALOG,
@@ -53,6 +54,7 @@ const ALL_SEGNALS_DEEP_LINKS = [
   SEGNALS_LINKS.marketplace,
   SEGNALS_LINKS.upgrade,
   SEGNALS_LINKS.fastTrackGuide,
+  SEGNALS_LINKS.goLiveGuide,
 ] as const;
 
 const PARTNER_VENUES = [
@@ -135,7 +137,8 @@ describe("Onboarding resource, deep-link directory & concierge prompts", () => {
       "https://segnals.com/bots-manager?create=true&exchange=bybit",
       "https://segnals.com/marketplace",
       "https://segnals.com/upgrade",
-      "https://algopath.academy/fast-track",
+      "https://algopath.academy/en/fast-track",
+      "https://algopath.academy/en/go-live",
     ]);
 
     expect(PARTNER_VENUES).toEqual([
@@ -145,7 +148,7 @@ describe("Onboarding resource, deep-link directory & concierge prompts", () => {
       {
         name: "Phemex",
         code: "EJSNS7",
-        url: "https://phemex.com/de/register?group=8304&referralCode=EJSNS7",
+        url: "https://phemex.com/register?group=8304&referralCode=EJSNS7",
       },
     ]);
 
@@ -214,15 +217,21 @@ describe("Onboarding resource, deep-link directory & concierge prompts", () => {
       expect(surface).toContain("Demo");
       expect(surface).toContain("Live");
       expect(surface).toContain(SEGNALS_LINKS.upgrade);
+      expect(surface).toContain(SEGNALS_LINKS.goLiveGuide);
+      expect(surface).toContain("7-Day Free Promo Pass");
+      expect(surface).toContain("Pro Cent Trader");
+      expect(surface).toContain(".c");
+      expect(surface).toContain("ALEX50");
+      expect(surface).toContain("TegasFX Funded");
       expect(surface).toMatch(/Annual/i);
     }
   });
 
-  it("registers setup_my_first_bot and morning_briefing prompts with full deep links and phone-first guardrails", async () => {
+  it("registers setup_my_first_bot, morning_briefing, and go_live_and_broker_match prompts with full deep links and phone-first guardrails", async () => {
     const mcp = await connectWithOnboarding();
     const { prompts } = await mcp.listPrompts();
     const names = prompts.map((p) => p.name).sort();
-    expect(names).toEqual(["morning_briefing", "setup_my_first_bot"]);
+    expect(names).toEqual(["go_live_and_broker_match", "morning_briefing", "setup_my_first_bot"]);
     expect(PROMPT_CATALOG.map((p) => p.name).sort()).toEqual(names);
 
     const setupPrompt = await mcp.getPrompt({ name: "setup_my_first_bot", arguments: { account: "demo-acct" } });
@@ -257,6 +266,25 @@ describe("Onboarding resource, deep-link directory & concierge prompts", () => {
     expect(briefingText).toContain(SEGNALS_LINKS.riskLimits);
     expect(briefingText).toContain(SEGNALS_LINKS.connectTelegram);
     expect(briefingText).toContain(SEGNALS_LINKS.upgrade);
+
+    const goLivePrompt = await mcp.getPrompt({
+      name: "go_live_and_broker_match",
+      arguments: { account: "live-acct" },
+    });
+    const goLiveText = (goLivePrompt.messages[0].content as { type: string; text: string }).text;
+    expect(goLiveText).toContain('Target the Segnals account labelled "live-acct"');
+    expect(goLiveText).toContain("Pro Cent Trader");
+    expect(goLiveText).toContain(".c");
+    expect(goLiveText).toContain("ALEX50");
+    expect(goLiveText).toContain(SEGNALS_LINKS.goLiveGuide);
+    expect(goLiveText).toContain(SEGNALS_LINKS.upgrade);
+    expect(goLiveText).toContain(SEGNALS_LINKS.connectMt5);
+    expect(goLiveText).toContain(SEGNALS_LINKS.connectCrypto);
+    expect(goLiveText).toContain(SEGNALS_LINKS.riskLimits);
+    expect(goLiveText).toContain(SEGNALS_LINKS.security2fa);
+    for (const venue of PARTNER_VENUES) {
+      expect(goLiveText).toContain(venue.url);
+    }
   });
 
   it("contains zero profit-guarantee / UWG-violating claims and zero credentials across guide, instructions, and prompts", () => {
@@ -265,6 +293,7 @@ describe("Onboarding resource, deep-link directory & concierge prompts", () => {
       SERVER_INSTRUCTIONS,
       buildSetupMyFirstBotText(),
       buildMorningBriefingText(),
+      buildGoLiveAndBrokerMatchText(),
     ];
 
     for (const surface of surfaces) {
@@ -291,6 +320,7 @@ describe("Onboarding resource, deep-link directory & concierge prompts", () => {
       SERVER_INSTRUCTIONS,
       buildSetupMyFirstBotText(),
       buildMorningBriefingText(),
+      buildGoLiveAndBrokerMatchText(),
     ]) {
       const mentioned = [...new Set(surface.match(/segnals_[a-z_]+/g) ?? [])];
       expect(mentioned.length).toBeGreaterThanOrEqual(4);
@@ -365,11 +395,15 @@ describe("Onboarding resource, deep-link directory & concierge prompts", () => {
     const listedPrompts = await post("prompts/list");
     expect(listedPrompts.status).toBe(200);
     const prompts = (listedPrompts.json.result as { prompts: { name: string }[] }).prompts;
-    expect(prompts.map((p) => p.name).sort()).toEqual(["morning_briefing", "setup_my_first_bot"]);
+    expect(prompts.map((p) => p.name).sort()).toEqual([
+      "go_live_and_broker_match",
+      "morning_briefing",
+      "setup_my_first_bot",
+    ]);
 
-    const gotPrompt = await post("prompts/get", { name: "morning_briefing" });
+    const gotPrompt = await post("prompts/get", { name: "go_live_and_broker_match" });
     expect(gotPrompt.status).toBe(200);
     const messages = (gotPrompt.json.result as { messages: { role: string; content: { text: string } }[] }).messages;
-    expect(messages[0].content.text).toContain(SEGNALS_LINKS.botsManager);
+    expect(messages[0].content.text).toContain(SEGNALS_LINKS.goLiveGuide);
   });
 });
